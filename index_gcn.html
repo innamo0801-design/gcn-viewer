@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+<title>GCN ビューア</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root {
+    --bg: #0b0f1a; --card: #141a29; --line: #263049; --text: #e8ecf5; --muted: #9aa5bd;
+    --sky: #7bb8ff; --earth: #66d19e; --sun: #ffb347; --unknown: #b8b8c8; --accent: #ff5a5a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+         line-height: 1.6; }
+  main { max-width: 760px; margin: 0 auto; padding: 12px 12px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+          padding: 14px 16px; margin-bottom: 12px; }
+  h1 { font-size: 1.25rem; margin: 6px 0 2px; line-height: 1.35; }
+  h2 { font-size: 1rem; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .8rem;
+           font-weight: 700; color: #0b0f1a; }
+  .meta { color: var(--muted); font-size: .9rem; }
+  .big { font-size: 1.05rem; }
+  #aladin { width: 100%; height: 62vh; min-height: 340px; border-radius: 10px; overflow: hidden; }
+  #earthmap { width: 100%; height: 50vh; min-height: 300px; border-radius: 10px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button, .btn { background: #1f2840; color: var(--text); border: 1px solid var(--line);
+                 border-radius: 99px; padding: 7px 14px; font-size: .88rem; cursor: pointer;
+                 text-decoration: none; }
+  button.on { background: var(--sky); color: #0b0f1a; border-color: var(--sky); }
+  .legend { font-size: .82rem; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-block; margin-right: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px;
+         vertical-align: middle; }
+  .explain { display: flex; gap: 14px; align-items: flex-start; }
+  .explain svg { flex: 0 0 96px; height: 96px; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  td { padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { color: var(--muted); width: 42%; }
+  img.lc { width: 100%; border-radius: 8px; background: #fff; }
+  .note { font-size: .82rem; color: var(--muted); }
+  .samples a { display: block; padding: 10px 0; color: var(--sky); border-bottom: 1px solid var(--line);
+               text-decoration: none; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <!-- 見出し -->
+  <section class="card" id="head">
+    <span class="badge" id="badge">-</span>
+    <h1 id="title">GCN ビューア</h1>
+    <div class="meta" id="sub"></div>
+  </section>
+
+  <!-- 星空 -->
+  <section class="card hidden" id="skycard">
+    <h2>空のどの方向から来たか</h2>
+    <div id="aladin"></div>
+    <div class="btns">
+      <button id="btnAll">全天を表示</button>
+      <button id="btnCenter">通知の位置に戻る</button>
+      <button id="btnSimbad">周辺の天体を表示</button>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--accent)"></i>通知の位置と誤差の範囲</span>
+      <span><i class="dot" style="background:#ffd166"></i>有名な天体</span>
+      <span><i class="dot" style="background:#7bdff2"></i>周辺の天体（SIMBAD）</span>
+    </div>
+    <p class="note" id="simbadNote"></p>
+  </section>
+
+  <!-- 日本から見た方角 -->
+  <section class="card hidden" id="japancard">
+    <h2>日本（東京）から見ると</h2>
+    <div id="japan"></div>
+  </section>
+
+  <!-- 地球 -->
+  <section class="card hidden" id="earthcard">
+    <h2>地球のどこで起きたか</h2>
+    <div id="earthmap"></div>
+    <p class="note" id="earthNote"></p>
+  </section>
+
+  <!-- 解説 -->
+  <section class="card hidden" id="explaincard">
+    <h2>どんな現象か</h2>
+    <div class="explain"><div id="illust"></div><div id="explain"></div></div>
+  </section>
+
+  <!-- 光度曲線 -->
+  <section class="card hidden" id="lccard">
+    <h2>明るさの時間変化（光度曲線）</h2>
+    <img class="lc" id="lc" alt="光度曲線">
+    <p class="note">検出から約15分後に作られます。表示されないときは少し待ってから開き直してください。</p>
+  </section>
+
+  <!-- 詳細 -->
+  <section class="card hidden" id="detailcard">
+    <h2>詳しいデータ</h2>
+    <table id="detail"></table>
+  </section>
+
+  <!-- サンプル（URL に値が無いとき） -->
+  <section class="card hidden" id="samplecard">
+    <h2>表示の確認用サンプル</h2>
+    <p class="note">通知から開くと、その通知の内容が表示されます。下のサンプルで見た目を確認できます。</p>
+    <div class="samples" id="samples"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js" charset="utf-8"></script>
+<script>
+// ===================================================================== 設定
+const OBSERVER = { name: "東京", lat: 35.68, lon: 139.77 };
+
+// ===================================================================== 現象の辞書
+const DOMAIN = {
+  sky:     { ja: "宇宙", color: "var(--sky)" },
+  sun:     { ja: "太陽", color: "var(--sun)" },
+  earth:   { ja: "地球", color: "var(--earth)" },
+  unknown: { ja: "不明", color: "var(--unknown)" },
+};
+
+const CLASSES = {
+  "grb": { ja: "ガンマ線バースト（GRB）", domain: "sky", art: "grb",
+    text: "数十億光年かなたで起きる、宇宙で最も明るい爆発です。数秒以上続く「長いGRB」は大質量の星が一生の最後に崩れてブラックホールになるとき、2秒未満の「短いGRB」は中性子星どうしの合体で起きると考えられています。光速近くまで加速されたジェットがたまたま地球の方を向いていると、ガンマ線として観測されます。" },
+  "generic sgr": { ja: "軟ガンマ線リピーター（SGR）", domain: "sky", art: "grb",
+    text: "マグネターと呼ばれる、地球の千兆倍もの強い磁場をもつ中性子星が、ガンマ線の閃光をくり返し放つ現象です。" },
+  "sgr 1806-20": { ja: "SGR 1806-20", domain: "sky", art: "grb",
+    text: "いて座の方向、約5万光年先にあるマグネターです。2004年には、地球の大気にまで影響した巨大な爆発を起こしました。" },
+  "generic transient": { ja: "突発天体", domain: "sky", art: "grb",
+    text: "宇宙で突然明るくなった天体ですが、自動判定では種類を特定できなかったものです。" },
+  "cyg x-1": { ja: "はくちょう座X-1", domain: "sky", art: "grb",
+    text: "ブラックホールと巨大な星がペアになったX線連星です。ブラックホールの存在が初めて有力視された天体として知られています。" },
+  "sfl": { ja: "太陽フレア", domain: "sun", art: "sun",
+    text: "太陽表面で磁場のエネルギーが一気に解放される爆発です。大きなものは、地球の通信やGPSに影響することがあります。" },
+  "solar flare": { ja: "太陽フレア", domain: "sun", art: "sun",
+    text: "太陽表面で磁場のエネルギーが一気に解放される爆発です。大きなものは、地球の通信やGPSに影響することがあります。" },
+  "tgf": { ja: "地球ガンマ線フラッシュ（TGF）", domain: "earth", art: "tgf",
+    text: "雷雲の中の強い電場で電子が光速近くまで加速され、1ミリ秒ほどの一瞬だけガンマ線を放つ現象です。宇宙から来たものではなく、地球の雷が出しています。熱帯の雷の多い地域の上空でよく検出されます。" },
+  "local particles": { ja: "衛星周辺の荷電粒子", domain: "earth", art: "particles",
+    text: "天体ではなく、衛星のまわりの放射線帯などにある電子や陽子が検出器に当たった反応です。特に南大西洋の上空（南大西洋異常帯）は放射線が強く、こうした反応が起きやすい場所です。" },
+  "distant particles": { ja: "遠方の荷電粒子", domain: "earth", art: "particles",
+    text: "地球の周辺にある荷電粒子による反応で、天体からの信号ではありません。" },
+  "below horizon": { ja: "地平線の下", domain: "earth", art: "particles",
+    text: "計算された発生源の方向が、衛星から見て地球の陰にあたります。地球の陰からはガンマ線が届かないので、天体ではなく地球や衛星周辺に原因があると考えられます。" },
+  "icecube": { ja: "高エネルギーニュートリノ", domain: "sky", art: "neutrino",
+    text: "ニュートリノは、ほとんど何にもぶつからずに宇宙を飛んでくる素粒子です。南極のIceCubeは、氷の中に並べた5千個以上のセンサーで、ニュートリノがまれに氷とぶつかって出す光を捉えます。遠くの活動銀河やブラックホールの周辺など、宇宙の加速器から来た可能性があります。「Gold」は天体由来の可能性が比較的高いもの、「Bronze」はそれより低いものです。" },
+};
+
+// 有名な天体の目印 [名前, 赤経, 赤緯, 説明]
+const FAMOUS = [
+  ["アンドロメダ銀河 (M31)", 10.685, 41.269, "約250万光年先の、銀河系のお隣の大きな渦巻銀河"],
+  ["さんかく座銀河 (M33)", 23.462, 30.660, "約270万光年先の渦巻銀河"],
+  ["大マゼラン雲", 80.894, -69.756, "約16万光年先の、銀河系の伴銀河"],
+  ["小マゼラン雲", 13.187, -72.829, "約20万光年先の、銀河系の伴銀河"],
+  ["銀河系の中心 (いて座A*)", 266.417, -29.008, "太陽の約400万倍の質量をもつブラックホール"],
+  ["M87", 187.706, 12.391, "おとめ座銀河団の中心の巨大楕円銀河。ブラックホールの影が初めて撮影された"],
+  ["子持ち銀河 (M51)", 202.470, 47.195, "約2300万光年先の、伴銀河を連れた渦巻銀河"],
+  ["M81", 148.888, 69.065, "約1200万光年先の渦巻銀河"],
+  ["ソンブレロ銀河 (M104)", 189.998, -11.623, "約3000万光年先の、帽子のような形の銀河"],
+  ["ケンタウルス座A", 201.365, -43.019, "強い電波を出す、約1200万光年先の活動銀河"],
+  ["かみのけ座銀河団", 194.953, 27.981, "約3億光年先の、千個以上の銀河の集まり"],
+  ["オリオン大星雲 (M42)", 83.822, -5.391, "約1300光年先の、星が生まれている場所"],
+  ["かに星雲 (M1)", 83.633, 22.015, "1054年の超新星の残骸。中心にパルサー"],
+  ["すばる (M45)", 56.750, 24.117, "約440光年先の散開星団"],
+  ["ヘルクレス座球状星団 (M13)", 250.423, 36.461, "数十万個の星が集まった球状星団"],
+  ["オメガ星団", 201.697, -47.480, "銀河系最大の球状星団"],
+  ["はくちょう座X-1", 299.590, 35.202, "ブラックホールを含むX線連星"],
+  ["シリウス", 101.287, -16.716, "夜空で最も明るい恒星"],
+  ["ベテルギウス", 88.793, 7.407, "オリオン座の赤い超巨星"],
+];
+
+// ===================================================================== イラスト
+const ART = {
+  grb: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff6b3d" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="50" cy="50" r="34" fill="url(#g1)"/><polygon points="50,50 40,2 60,2" fill="#9fd3ff" opacity=".85"/><polygon points="50,50 40,98 60,98" fill="#9fd3ff" opacity=".85"/>
+    <circle cx="50" cy="50" r="6" fill="#fff"/></svg>`,
+  tgf: `<svg viewBox="0 0 100 100"><path d="M22 70 a16 16 0 0 1 8-30 a20 20 0 0 1 38-4 a14 14 0 0 1 10 34z" fill="#5c6b88"/>
+    <polyline points="52,40 44,58 54,58 46,78" fill="none" stroke="#ffe066" stroke-width="4" stroke-linejoin="round"/>
+    <g stroke="#ff7ad9" stroke-width="3"><line x1="50" y1="30" x2="50" y2="6"/><line x1="40" y1="32" x2="30" y2="10"/><line x1="60" y1="32" x2="70" y2="10"/></g></svg>`,
+  particles: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="22" fill="#2f7bd6"/><path d="M36 44 q8-8 16 0 t14 4" stroke="#66d19e" stroke-width="5" fill="none"/>
+    <ellipse cx="50" cy="50" rx="44" ry="18" fill="none" stroke="#ffb347" stroke-width="3" stroke-dasharray="4 4"/>
+    <circle cx="90" cy="46" r="3" fill="#fff"/><circle cx="12" cy="56" r="3" fill="#fff"/><circle cx="70" cy="34" r="2.5" fill="#fff"/></svg>`,
+  neutrino: `<svg viewBox="0 0 100 100"><rect x="14" y="40" width="72" height="50" rx="4" fill="#bfe6ff" opacity=".9"/>
+    <g fill="#2f7bd6"><circle cx="30" cy="55" r="3"/><circle cx="50" cy="55" r="3"/><circle cx="70" cy="55" r="3"/><circle cx="30" cy="75" r="3"/><circle cx="50" cy="75" r="3"/><circle cx="70" cy="75" r="3"/></g>
+    <line x1="20" y1="4" x2="58" y2="66" stroke="#ff5a5a" stroke-width="3" stroke-dasharray="5 3"/><polygon points="58,66 40,82 76,82" fill="#7bdff2" opacity=".6"/></svg>`,
+  sun: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="28" fill="#ffb347"/><path d="M70 30 q18-14 20 6 q-6 6-14 2" fill="none" stroke="#ff6b3d" stroke-width="5"/></svg>`,
+};
+
+// ===================================================================== サンプル
+const SAMPLES = [
+  { label: "地球ガンマ線フラッシュ（TGF）— 2026/12/06 の実際の通知",
+    q: { mission: "Fermi GBM", stage: "flt", trigger_num: 818250583, time_utc: "2026-12-06T11:49:38.260000+00:00",
+         ra: 26.683, dec: -35.5, error_deg: 32.35, domain: "earth", most_likely: "TGF", most_likely_prob: 100,
+         sc_lat: -6.55, sc_lon: 28.12, signif: 3.0,
+         lc_url: "http://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn261206493/quicklook/glg_lc_medres34_bn261206493.gif" } },
+  { label: "高エネルギーニュートリノ（IceCube Gold）— 2026/12/23 の実際の通知",
+    q: { mission: "IceCube", stage: "notice", notice_type: "ICECUBE Astrotrack Gold", trigger_num: 14408804,
+         time_utc: "2026-12-23T06:45:32+00:00", ra: 225.31, dec: -22.91, error_deg: 0.19583, domain: "sky",
+         energy_tev: 33045, signalness: 0.43954, far_per_year: 0.1472, revision: 1 } },
+  { label: "ガンマ線バースト（GRB）— 表示確認用の架空のデータ",
+    q: { mission: "Fermi GBM", stage: "gnd", trigger_num: 0, time_utc: "2026-12-26T11:49:38+00:00",
+         ra: 83.63, dec: 22.01, error_deg: 6.2, domain: "sky", most_likely: "GRB", most_likely_prob: 92, signif: 8.5 } },
+];
+
+// ===================================================================== URL の値を読む
+const NUM_KEYS = ["trigger_num", "ra", "dec", "error_deg", "most_likely_prob", "second_likely_prob", "sc_lat", "sc_lon",
+                  "signif", "energy_tev", "signalness", "far_per_year", "revision", "sun_dist", "moon_dist"];
+function readEvent() {
+  const p = new URLSearchParams(location.search);
+  if (![...p.keys()].length) return null;
+  const ev = {};
+  for (const [k, v] of p) ev[k] = NUM_KEYS.includes(k) && v !== "" ? Number(v) : v;
+  return ev;
+}
+
+function classInfo(ev) {
+  if (ev.mission === "IceCube") {
+    const grade = /gold/i.test(ev.notice_type || "") ? " Gold" : /bronze/i.test(ev.notice_type || "") ? " Bronze" : "";
+    const c = CLASSES["icecube"];
+    return { ...c, ja: `${c.ja}（IceCube${grade}）` };
+  }
+  const key = (ev.most_likely || "").toLowerCase();
+  if (CLASSES[key]) return CLASSES[key];
+  if (!key && (ev.stage === "gnd" || ev.stage === "fin")) return CLASSES["grb"];
+  return { ja: ev.most_likely || "未判定", domain: ev.domain || "unknown", art: "grb",
+           text: "自動判定の結果が辞書にない現象です。詳しいデータを確認してください。" };
+}
+
+// ===================================================================== 計算
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+function altAz(raDeg, decDeg, date, lat, lon) {
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  const gmst = (280.46061837 + 360.98564736629 * (jd - 2451545)) % 360;
+  const ha = rad(((gmst + lon - raDeg) % 360 + 360) % 360);
+  const d = rad(decDeg), la = rad(lat);
+  const alt = Math.asin(Math.sin(d) * Math.sin(la) + Math.cos(d) * Math.cos(la) * Math.cos(ha));
+  const az = Math.atan2(-Math.sin(ha) * Math.cos(d),
+                        Math.cos(la) * Math.sin(d) - Math.sin(la) * Math.cos(d) * Math.cos(ha));
+  return { alt: deg(alt), az: (deg(az) + 360) % 360 };
+}
+const DIRS = ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東",
+              "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"];
+const dirName = az => DIRS[Math.round(az / 22.5) % 16];
+
+function fmtJst(iso) {
+  if (!iso) return "不明";
+  const d = new Date(iso);
+  return d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
+                                     hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+function fmtErr(e) {
+  if (e == null || isNaN(e)) return "不明";
+  return e >= 1 ? `±${e.toFixed(1)}°` : `±${(e * 60).toFixed(1)}分角（±${e.toFixed(2)}°）`;
+}
+const STAGE = { alert: "第一報（位置なし）", flt: "速報位置（衛星上で計算）", gnd: "地上解析の位置",
+                fin: "最終位置", notice: "通知", test: "テスト通知" };
+
+// ===================================================================== 描画
+function show(id) { document.getElementById(id).classList.remove("hidden"); }
+function el(id) { return document.getElementById(id); }
+
+function renderHead(ev, ci) {
+  const dom = DOMAIN[ci.domain] || DOMAIN.unknown;
+  el("badge").textContent = dom.ja + "由来";
+  el("badge").style.background = dom.color;
+  el("title").textContent = ci.ja;
+  const parts = [`発生 ${fmtJst(ev.time_utc)}（日本時間）`, ev.mission || "",
+                 ev.mission === "IceCube" ? (ev.revision ? `更新情報 第${ev.revision}版` : "第一報")
+                                          : (STAGE[ev.stage] || ev.stage || "")];
+  el("sub").textContent = parts.filter(Boolean).join(" ・ ");
+  document.title = `${dom.ja}｜${ci.ja}`;
+}
+
+function renderExplain(ci) {
+  el("illust").innerHTML = ART[ci.art] || ART.grb;
+  el("explain").textContent = ci.text;
+  show("explaincard");
+}
+
+function renderJapan(ev) {
+  const now = altAz(ev.ra, ev.dec, new Date(), OBSERVER.lat, OBSERVER.lon);
+  const lines = [];
+  const say = (label, r) => r.alt > 0
+    ? `${label}: <b class="big">${dirName(r.az)}の空、高度 ${r.alt.toFixed(0)}°</b>`
+    : `${label}: 地平線の下（${dirName(r.az)}の方向、${(-r.alt).toFixed(0)}°下）`;
+  if (ev.time_utc) lines.push(say("発生したとき", altAz(ev.ra, ev.dec, new Date(ev.time_utc), OBSERVER.lat, OBSERVER.lon)));
+  lines.push(say("今", now));
+  const maxAlt = 90 - Math.abs(OBSERVER.lat - ev.dec);
+  if (ev.dec < OBSERVER.lat - 90) lines.push("この方向は南の空の低すぎる位置にあり、日本からは一年中見えません。");
+  lines.push(`<span class="note">方角は${OBSERVER.name}から見た場合です。南中したときの最大の高度は約 ${maxAlt.toFixed(0)}° です。ガンマ線やニュートリノは目には見えません。</span>`);
+  el("japan").innerHTML = lines.join("<br>");
+  show("japancard");
+}
+
+let aladin = null;
+function renderSky(ev) {
+  show("skycard");
+  const err = ev.error_deg > 0 ? ev.error_deg : 1;
+  const fov0 = Math.min(180, Math.max(1, err * 3));
+  const survey = fov0 > 20 ? "P/Mellinger/color" : "P/DSS2/color";
+  if (typeof A === "undefined") {
+    el("aladin").innerHTML = '<p class="note" style="padding:16px">星空の表示に必要なデータを読み込めませんでした。通信状態を確認して、開き直してください。</p>';
+    return;
+  }
+  A.init.then(() => {
+    aladin = A.aladin("#aladin", {
+      survey, fov: fov0, target: `${ev.ra} ${ev.dec}`, projection: fov0 > 90 ? "AIT" : "SIN",
+      showCooGrid: true, showReticle: false, showGotoControl: false, showShareControl: false,
+      showProjectionControl: false, showFrame: false, showSimbadPointerControl: true,
+    });
+    // 誤差の範囲（円）
+    try {
+      const ov = A.graphicOverlay({ color: "#ff5a5a", lineWidth: 2 });
+      aladin.addOverlay(ov);
+      ov.add(A.circle(ev.ra, ev.dec, err));
+    } catch (e) { console.warn("円を描けません", e); }
+    // 通知の位置
+    const here = A.catalog({ name: "通知の位置", shape: "cross", color: "#ff5a5a", sourceSize: 22, onClick: "showPopup" });
+    aladin.addCatalog(here);
+    here.addSources([A.source(ev.ra, ev.dec, { 名前: "通知の位置", 誤差: fmtErr(ev.error_deg) })]);
+    // 有名な天体
+    const fam = A.catalog({ name: "有名な天体", shape: "circle", color: "#ffd166", sourceSize: 10,
+                            labelColumn: "名前", labelColor: "#ffd166", labelFont: "12px sans-serif",
+                            displayLabel: true, onClick: "showPopup" });
+    aladin.addCatalog(fam);
+    fam.addSources(FAMOUS.map(([n, ra, dec, t]) => A.source(ra, dec, { 名前: n, 説明: t })));
+  });
+
+  let allSky = false;
+  el("btnAll").onclick = () => {
+    if (!aladin) return;
+    allSky = !allSky;
+    aladin.setProjection(allSky ? "AIT" : (fov0 > 90 ? "AIT" : "SIN"));
+    aladin.setFov(allSky ? 360 : fov0);
+    el("btnAll").classList.toggle("on", allSky);
+  };
+  el("btnCenter").onclick = () => { if (aladin) { aladin.gotoRaDec(ev.ra, ev.dec); aladin.setFov(fov0); } };
+
+  const r = Math.min(err, 0.5);
+  el("simbadNote").textContent = err > 0.5
+    ? `誤差の範囲が広いので（${fmtErr(err)}）、「周辺の天体」は中心から半径0.5°の中だけを表示します。この中に発生源があるとは限りません。`
+    : "誤差の円の中にある銀河などが、発生源の候補になりえます。印をタップすると名前と種類が出ます。";
+  let simbadOn = false;
+  el("btnSimbad").onclick = () => {
+    if (!aladin || simbadOn) return;
+    simbadOn = true;
+    el("btnSimbad").classList.add("on");
+    el("btnSimbad").textContent = "周辺の天体を表示中";
+    aladin.addCatalog(A.catalogFromSimbad({ ra: ev.ra, dec: ev.dec }, r,
+      { name: "周辺の天体（SIMBAD）", color: "#7bdff2", sourceSize: 9, onClick: "showPopup", limit: 300 }));
+    aladin.gotoRaDec(ev.ra, ev.dec);
+    aladin.setFov(Math.max(r * 2.6, 0.05));
+  };
+}
+
+function renderEarth(ev, ci) {
+  if (ev.sc_lat == null || isNaN(ev.sc_lat) || typeof L === "undefined") return;
+  show("earthcard");
+  const map = L.map("earthmap", { worldCopyJump: true }).setView([ev.sc_lat, ev.sc_lon], 3);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+              { maxZoom: 8, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+  const isTgf = (ev.most_likely || "").toUpperCase() === "TGF";
+  L.circle([ev.sc_lat, ev.sc_lon], { radius: 800e3, color: "#66d19e", weight: 2, fillOpacity: .12 }).addTo(map);
+  L.circleMarker([ev.sc_lat, ev.sc_lon], { radius: 7, color: "#fff", fillColor: "#ff5a5a", fillOpacity: 1 })
+    .addTo(map).bindPopup(`衛星の真下<br>緯度 ${ev.sc_lat.toFixed(2)}° 経度 ${ev.sc_lon.toFixed(2)}°`);
+  el("earthNote").textContent = isTgf
+    ? "赤い点はフェルミ衛星の真下の地点です。TGFは衛星から見通せる範囲の雷雲で起きるので、緑の円（半径約800km）の中のどこかの雷雲が発生源と考えられます。"
+    : "赤い点は検出したときのフェルミ衛星の真下の地点です。緑の円はおおよその目安です。";
+  setTimeout(() => map.invalidateSize(), 200);
+}
+
+function renderLc(ev) {
+  if (!ev.lc_url) return;
+  el("lc").src = ev.lc_url.replace(/^http:/, "https:");
+  show("lccard");
+}
+
+function renderDetail(ev, ci) {
+  const rows = [
+    ["観測装置", ev.mission],
+    ["発生（日本時間）", fmtJst(ev.time_utc)],
+    ["発生（世界時）", ev.time_utc],
+    ["判定", ci.ja + (ev.most_likely_prob != null && !isNaN(ev.most_likely_prob) ? ` ${ev.most_likely_prob}%` : "")],
+    ["次点の判定", ev.second_likely ? `${ev.second_likely} ${ev.second_likely_prob ?? ""}%` : null],
+    ["赤経・赤緯（J2000）", ev.ra != null ? `${ev.ra.toFixed(3)}°, ${ev.dec.toFixed(3)}°` : null],
+    ["位置の誤差", ev.error_deg != null ? fmtErr(ev.error_deg) : null],
+    ["信号の強さ", ev.signif != null && !isNaN(ev.signif) ? `${ev.signif}σ` : null],
+    ["推定エネルギー", ev.energy_tev != null && !isNaN(ev.energy_tev) ? `${Number(ev.energy_tev).toLocaleString()} TeV` : null],
+    ["宇宙由来の確率", ev.signalness != null && !isNaN(ev.signalness) ? `${(ev.signalness * 100).toFixed(0)}%` : null],
+    ["誤報の頻度", ev.far_per_year ? `年${ev.far_per_year}回（約${(1 / ev.far_per_year).toFixed(1)}年に1回）` : null],
+    ["衛星の真下", ev.sc_lat != null && !isNaN(ev.sc_lat) ? `緯度 ${ev.sc_lat}° 経度 ${ev.sc_lon}°` : null],
+    ["太陽からの角度", ev.sun_dist ? `${ev.sun_dist}°` : null],
+    ["月からの角度", ev.moon_dist ? `${ev.moon_dist}°` : null],
+    ["識別番号", ev.trigger_num ? `#${ev.trigger_num}` : null],
+  ].filter(([, v]) => v != null && v !== "");
+  el("detail").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${String(v).replace(/</g, "&lt;")}</td></tr>`).join("");
+  show("detailcard");
+}
+
+function renderSamples() {
+  show("samplecard");
+  el("title").textContent = "GCN ビューア";
+  el("badge").textContent = "サンプル";
+  el("badge").style.background = "var(--unknown)";
+  el("samples").innerHTML = SAMPLES.map(s =>
+    `<a href="?${new URLSearchParams(s.q).toString()}">${s.label}</a>`).join("");
+}
+
+// ===================================================================== 開始
+(function main() {
+  const ev = readEvent();
+  if (!ev) { renderSamples(); return; }
+  const ci = classInfo(ev);
+  renderHead(ev, ci);
+  const hasSky = ev.ra != null && !isNaN(ev.ra) && ci.domain !== "earth";
+  if (hasSky) { renderSky(ev); renderJapan(ev); }
+  if (ci.domain === "earth") renderEarth(ev, ci);
+  renderExplain(ci);
+  renderLc(ev);
+  renderDetail(ev, ci);
+})();
+</script>
+</body>
+</html>
