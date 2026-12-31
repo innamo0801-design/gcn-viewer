@@ -389,7 +389,7 @@ function ephem(date) {
 }
 
 // ===================================================================== 状態
-const S = { contour: null, ev: null, ci: null, mode: "galaxy", cat: { s: [], g: [] }, bodies: ephem(new Date()), aladin: null, fov0: 10, survey: "" };
+const S = { deep: null, contour: null, ev: null, ci: null, mode: "galaxy", cat: { s: [], g: [] }, bodies: ephem(new Date()), aladin: null, fov0: 10, survey: "" };
 try { const m = localStorage.getItem("gcnMode"); if (["galaxy", "star", "solar"].includes(m)) S.mode = m; } catch (e) {}
 
 // ===================================================================== ヘッダー（毎秒）
@@ -465,6 +465,11 @@ function updateHorizon() {
 }
 
 // ===================================================================== 星空のHUD
+let deepLoading = false;
+function loadDeep() {   // 6〜8等の恒星（約3万6千個）は、STARモードで拡大したときに初めて読み込む
+  if (deepLoading) return; deepLoading = true;
+  fetch("stars8.json").then((r) => r.json()).then((d) => { S.deep = d; requestDraw(); }).catch(() => console.warn("stars8.json を読み込めませんでした"));
+}
 let drawPending = false;
 function requestDraw() { if (!drawPending) { drawPending = true; requestAnimationFrame(() => { drawPending = false; draw(); }); } }
 
@@ -648,6 +653,7 @@ function draw() {
   // 広い範囲を見ているときは、暗い天体を省いて画面が埋まらないようにする
   const magLim = fovX > 30 ? 3.5 : fovX > 12 ? 4.5 : fovX > 5 ? 5.5 : 9;
   const galAll = fovX <= 8;
+  let nebMarks = "", bhMarks = "", radarBh = "", extraTotal = 0;
   try { for (const o of list) {
     const bright = S.mode === "galaxy" ? o[3] !== "D" : o[3] <= 3.5;
     if (S.mode === "galaxy" ? (!galAll && o[3] === "D") : o[3] > magLim) continue;
@@ -663,22 +669,65 @@ function draw() {
       }
     }
     if (bright) { offs.push({ o, s }); const [rx, ry] = rpos(o[1], o[2]); radarCat += dot(rx, ry, 0.7); }
-  } } catch (e) { console.warn("カタログの描画に失敗", e); }
+  }
+  // STARモード：6〜8等の恒星（拡大したときだけ）・星雲・銀河系内のブラックホール
+  if (S.mode === "star") {
+    if (fovX <= 3) {
+      if (!S.deep) loadDeep();
+      else for (const o of S.deep) {
+        if (sep(o[0], o[1]) > diag / 2 + 0.2) continue;
+        const p = P(o[0], o[1]); if (!inView(p, 4, TOP)) continue;
+        const r = Math.max(0.7, 4.2 - o[2] * 0.65); starMarks += dot(p[0], p[1], r);
+        inside.push({ o: [`HIP ${o[3]}`, o[0], o[1], o[2]], p, r, rank: o[2] });
+      }
+    }
+    const nebs = S.cat.n || [], bhs = S.cat.b || [];
+    extraTotal = (S.deep ? S.deep.length : 0) + nebs.length + bhs.length;
+    for (const o of nebs) {
+      if (!o[4] && fovX > 15) continue;               // 名前の知られた星雲は常に、ほかは拡大したときだけ
+      const s = sep(o[1], o[2]), p = s < diag / 2 + 0.5 ? P(o[1], o[2]) : null;
+      if (inView(p, 4, TOP)) {
+        const k = o[4] ? 5 : 3.5;
+        nebMarks += `M${p[0].toFixed(1)} ${(p[1] - k).toFixed(1)}L${(p[0] + k).toFixed(1)} ${p[1].toFixed(1)}L${p[0].toFixed(1)} ${(p[1] + k).toFixed(1)}L${(p[0] - k).toFixed(1)} ${p[1].toFixed(1)}Z`;
+        inside.push({ o, p, kind: "neb", rank: o[4] ? -1 : 4 });
+      } else if (o[4]) offs.push({ o, s, kind: "neb" });
+    }
+    for (const o of bhs) {
+      const s = sep(o[1], o[2]), p = s < diag / 2 + 0.5 ? P(o[1], o[2]) : null;
+      if (inView(p, 4, TOP)) {
+        bhMarks += dot(p[0], p[1], 2.5) + dot(p[0], p[1], 6.5);
+        inside.push({ o, p, kind: "bh", rank: -2 });
+      } else offs.push({ o, s, kind: "bh" });
+      const [rx, ry] = rpos(o[1], o[2]); radarBh += dot(rx, ry, 1.1);
+    }
+  }
+  } catch (e) { console.warn("カタログの描画に失敗", e); }
   inside.sort((a, b) => a.rank - b.rank);
-  const catLabs = inside.slice(0, 12).map(({ o, p, r }) => S.mode === "galaxy"
+  const NEB = "#8fe3ff", BH = "#ffc861";
+  const shortName = (t) => t.split("（")[0];
+  const catLabs = inside.slice(0, 14).map(({ o, p, r, kind }) => kind === "bh"
+    ? { cls: "lc", text: `● ${shortName(o[0])}`, x: p[0] + 9, y: p[1] - 9, style: `font-size:11px;font-weight:700;color:${BH}` }
+    : kind === "neb"
+    ? { cls: "lc", text: o[0], x: p[0] + 7, y: p[1] - 8, style: `font-size:${o[4] ? 11 : 9}px;font-weight:${o[4] ? 700 : 500};color:${NEB}` }
+    : S.mode === "galaxy"
     ? { cls: "lc", text: o[0], x: p[0] + 9, y: p[1] - 8, style: `font-size:${o[3] === "A" ? 11 : 9}px;font-weight:${o[3] === "A" ? 700 : 500}` }
     : { cls: "lc", text: `${o[0]} ${o[3].toFixed(1)}`, x: p[0] + r + 3, y: p[1] - 8, style: `font-size:${o[3] < 1.5 ? 11 : 9}px;font-weight:${o[3] < 2.5 ? 700 : 500}` });
   offs.sort((a, b) => a.s - b.s);
-  offs.slice(0, 6).forEach(({ o, s }) => { const g = dirOf(o[1], o[2]), a = arrow(g.ux, g.uy, 14, 3.5); catTicks += a.path;
-    pointerLab(`${o[0]} ${s.toFixed(1)}°`, a, g.ux, g.uy, 30, "9px", "#c9ffd1", "'Noto Sans JP',sans-serif"); });
+  let nebTicks = "", bhTicks = "";
+  offs.slice(0, 6).forEach(({ o, s, kind }) => { const g = dirOf(o[1], o[2]), a = arrow(g.ux, g.uy, 14, 3.5);
+    if (kind === "bh") bhTicks += a.path; else if (kind === "neb") nebTicks += a.path; else catTicks += a.path;
+    pointerLab(`${kind ? shortName(o[0]) : o[0]} ${s.toFixed(1)}°`, a, g.ux, g.uy, 30, "9px", kind === "bh" ? BH : kind === "neb" ? NEB : "#c9ffd1", "'Noto Sans JP',sans-serif"); });
 
   const modeName = S.mode === "galaxy" ? "GALAXY" : S.mode === "star" ? "STAR" : "SOLAR SYSTEM";
   const fovTxt = fovX >= 10 ? fovX.toFixed(0) : fovX >= 1 ? fovX.toFixed(1) : fovX.toFixed(2);
-  svg += `<text x="${CX}" y="${polar ? 44 : 56}" font-size="11" text-anchor="middle">${polar ? "MODE POLAR" : "MODE STD"} · ${modeName}${S.mode === "solar" ? "" : ` ${inside.length}/${list.length}`} · FOV ${fovTxt}°</text>
+  svg += `<text x="${CX}" y="${polar ? 44 : 56}" font-size="11" text-anchor="middle">${polar ? "MODE POLAR" : "MODE STD"} · ${modeName}${S.mode === "solar" ? "" : ` ${inside.length}/${(list.length + extraTotal).toLocaleString("en-US")}`} · FOV ${fovTxt}°</text>
     <path d="${galMarks}" stroke="#c9ffd1" stroke-width="1.1" fill="none"/>
     <path d="${starMarks}" stroke="#c9ffd1" stroke-width="1.1" fill="rgba(201,255,209,0.25)"/>
     <path d="${bodyMarks}" stroke="#7CFF8A" stroke-width="1.4" fill="rgba(124,255,138,0.25)"/>
-    <path d="${wedges}" fill="#7CFF8A" opacity="0.9"/><path d="${ticks}" fill="#7CFF8A"/><path d="${catTicks}" fill="#c9ffd1"/>`;
+    <path d="${nebMarks}" stroke="${NEB}" stroke-width="1.3" fill="rgba(143,227,255,0.15)"/>
+    <path d="${bhMarks}" stroke="${BH}" stroke-width="1.5" fill="none"/>
+    <path d="${wedges}" fill="#7CFF8A" opacity="0.9"/><path d="${ticks}" fill="#7CFF8A"/><path d="${catTicks}" fill="#c9ffd1"/>
+    <path d="${nebTicks}" fill="${NEB}"/><path d="${bhTicks}" fill="${BH}"/>`;
   const ov = el("ov"); ov.setAttribute("viewBox", `0 0 ${W} ${H}`); ov.setAttribute("width", W); ov.setAttribute("height", H); ov.innerHTML = svg;
 
   // ---- ラベル（重なりを少しずらす）
@@ -687,6 +736,12 @@ function draw() {
     for (let i = 0; i < 6 && placed.some((q) => Math.abs(q.x - x) < gx && Math.abs(q.y - y) < gy); i++) y += gy;
     placed.push({ x, y }); l.x = x; l.y = y; });
   declutter(pointers, 80, 13, W - 90); declutter(catLabs, 70, 13, W - 80);
+  // 右の赤緯の枠に名前が重ならないように、枠の高さにかかる名前は下へずらす
+  let shiftY = CY + 14;
+  if (!polar) pointers.concat(catLabs).forEach((l) => {
+    const w = l.cls === "lp" ? 90 : [...l.text].length * 10;
+    if (l.y > CY - 24 && l.y < CY + 12 && l.x + w > W - 98) { l.y = shiftY; shiftY += 14; }
+  });
   el("lab").innerHTML = labels.concat(pointers, catLabs).map((l) =>
     `<span class="${l.cls}" style="left:${l.x.toFixed(0)}px;top:${l.y.toFixed(0)}px;${l.style}">${esc(l.text)}</span>`).join("");
 
@@ -697,12 +752,12 @@ function draw() {
     <circle cx="41" cy="58" r="12.7" stroke="#7CFF8A" stroke-width="0.6" fill="none" opacity="0.6"/>
     <path d="M41 18 V98 M1 58 H81 M14 31 L68 85 M68 31 L14 85" stroke="#7CFF8A" stroke-width="0.5" opacity="0.45"/>
     <path d="M37 58 H45 M41 54 V62" stroke="#7CFF8A" stroke-width="1.4"/>
-    <path d="${radarCat}" fill="#c9ffd1" opacity="0.8"/><path d="${radarDots}" fill="#7CFF8A"/>
+    <path d="${radarCat}" fill="#c9ffd1" opacity="0.8"/><path d="${radarBh}" fill="#ffc861"/><path d="${radarDots}" fill="#7CFF8A"/>
     <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="3" stroke="#7CFF8A" stroke-width="1.2" fill="none"/>`;
   const rp = []; radarLabs.forEach((l) => { let y = l.y; for (let i = 0; i < 6 && rp.some((q) => Math.abs(q.x - l.x) < 16 && Math.abs(q.y - y) < 8); i++) y += 8; rp.push({ x: l.x, y });
     l.x = Math.min(Math.max(l.x, 0), 62); l.y = y; });
   el("radarLab").innerHTML = radarLabs.map((l) => `<span style="left:${l.x.toFixed(0)}px;top:${l.y.toFixed(0)}px">${l.text}</span>`).join("");
-  el("radarMode").textContent = S.mode === "solar" ? "SUN MOON PLANETS" : `SUN MOON ${S.mode === "galaxy" ? "GAL" : "STAR"} ${list.length}`;
+  el("radarMode").textContent = S.mode === "solar" ? "SUN MOON PLANETS" : S.mode === "galaxy" ? `SUN MOON GAL ${list.length}` : "SUN MOON STAR BH";
 
   // ---- 広い範囲を見たときは全天の写真に切り替え
   const want = fovX > 20 ? "P/Mellinger/color" : "P/DSS2/color";
