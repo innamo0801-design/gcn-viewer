@@ -32,9 +32,13 @@
   #sky { position: relative; width: 100%; aspect-ratio: 370 / 470; max-height: calc(100dvh - 290px); min-height: 320px;
          border-radius: 10px; overflow: hidden; background: var(--sky); }
   #aladin, #earthmap, #earthmap0 { position: absolute; inset: 0; }
-  #ov, #lab { position: absolute; inset: 0; pointer-events: none; }
-  #ov { filter: drop-shadow(0 0 2px rgba(124,255,138,0.75)); }
-  #ov text { font-family: 'Share Tech Mono', monospace; fill: var(--g); }
+  #ov, #lab, #tgt { position: absolute; inset: 0; pointer-events: none; }
+  #ov, #tgt { filter: drop-shadow(0 0 2px rgba(124,255,138,0.75)); }
+  #tgt { filter: drop-shadow(0 0 3px rgba(124,255,138,0.95)) drop-shadow(0 0 1px #020305); }
+  #btnTgt { position: absolute; left: 8px; bottom: 8px; z-index: 5; background: rgba(2,3,5,0.78); border: 1px solid var(--g); color: var(--g);
+            font-family: 'Noto Sans JP', sans-serif; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+  #btnTgt.off { opacity: 0.45; }
+  #ov text, #tgt text { font-family: 'Share Tech Mono', monospace; fill: var(--g); }
   #lab span { position: absolute; white-space: nowrap; }
   .lg { font-size: 10px; text-shadow: 0 0 2px rgba(124,255,138,0.75); }
   .lc { font-family: 'Noto Sans JP', sans-serif; color: var(--g2); text-shadow: 0 0 3px var(--sky), 0 0 2px var(--sky); }
@@ -102,6 +106,8 @@
     <div id="aladin"></div>
     <svg id="ov" aria-hidden="true"></svg>
     <div id="lab"></div>
+    <svg id="tgt" aria-hidden="true"></svg>
+    <button id="btnTgt" class="hidden" type="button">◎ 信号を中心へ</button>
     <div id="skymsg" class="jp hidden"></div>
   </div>
 
@@ -401,7 +407,7 @@ function setMode(m) {
   S.mode = m;
   try { localStorage.setItem("gcnMode", m); } catch (e) {}
   document.querySelectorAll("#modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
-  requestDraw();
+  requestDraw(); setTimeout(requestDraw, 300);
 }
 
 // ===================================================================== 下の3枠（データ）
@@ -538,6 +544,7 @@ function draw() {
       <path d="${ladder}" stroke="#7CFF8A" stroke-width="1.2" fill="none"/><path d="${dtape}" stroke="#7CFF8A" stroke-width="1.2" fill="none"/>
       <rect x="${W - 96}" y="${CY - 10}" width="88" height="20" fill="#020305" stroke="#7CFF8A" stroke-width="1.2"/>
       <text x="${W - 52}" y="${CY + 4.5}" font-size="12" text-anchor="middle">${dms(dec0)}</text>`;
+    occupied.push({ x: W - 96, y: CY - 10 }, { x: CX - 40, y: 6 });
   } else {
     // ---- 極付近モード：赤経は時（h）、赤緯は度で円の上にラベル
     svg += `<rect x="${CX - 83}" y="6" width="166" height="20" fill="#020305" stroke="#7CFF8A" stroke-width="1.2"/>
@@ -560,6 +567,8 @@ function draw() {
   const pointerLab = (text, a, ux, uy, back, size, color, font) => pointers.push({ cls: "lp", text, x: a.ex - ux * back - 45, y: Math.max(TOP, Math.min(H - 20, a.ey - uy * (back - 2) - 7)),
     style: `font-size:${size};color:${color};font-family:${font}` });
 
+  // ---- 受信した信号の方向（どの表示モードでも必ず描く。カタログとは別の層）
+  let tsvg = "";
   // ---- 重力波：90%の範囲の輪郭（本当の座標）
   if (S.contour) {
     let d = "";
@@ -567,9 +576,9 @@ function draw() {
       // 画面の反対側へ飛ぶ線（大きく離れた点どうし）はつながない
       for (let i = 1; i < pts.length; i++) if (pts[i] && pts[i - 1] && Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > W * 0.6) pts[i - 1] = null;
       d += line(pts); });
-    svg += `<path d="${d}" stroke="#7CFF8A" stroke-width="1.5" fill="none" stroke-dasharray="6 4"/>`;
+    tsvg += `<path d="${d}" stroke="#7CFF8A" stroke-width="1.5" fill="none" stroke-dasharray="6 4"/>`;
     if (tp && tp[0] < W - 120 && tp[1] > TOP + 30) {
-      svg += `<text x="${(tp[0] + 14).toFixed(0)}" y="${(tp[1] - 14).toFixed(0)}" font-size="11">90% ${Math.round(ev.area90 || 0).toLocaleString("en-US")} deg²</text>`;
+      tsvg += `<text x="${(tp[0] + 14).toFixed(0)}" y="${(tp[1] - 14).toFixed(0)}" font-size="11">90% ${Math.round(ev.area90 || 0).toLocaleString("en-US")} deg²</text>`;
       occupied.push({ x: tp[0] + 14, y: tp[1] - 26 }, { x: tp[0] + 70, y: tp[1] - 26 });
     }
   }
@@ -580,22 +589,22 @@ function draw() {
       const dd = Math.asin(Math.sin(td) * Math.cos(r) + Math.cos(td) * Math.sin(r) * Math.cos(b));
       const da = Math.atan2(Math.sin(b) * Math.sin(r) * Math.cos(td), Math.cos(r) - Math.sin(td) * Math.sin(dd));
       pts.push(P(ev.ra + da / D, dd / D)); }
-    svg += `<path d="${line(pts)}" stroke="#7CFF8A" stroke-width="1.4" fill="none" stroke-dasharray="6 5"/>`;
+    tsvg += `<path d="${line(pts)}" stroke="#7CFF8A" stroke-width="1.4" fill="none" stroke-dasharray="6 5"/>`;
     const pn = P(ev.ra, Math.min(89.99, ev.dec + Math.min(err, 30)));
     if (tp && pn) {
       const R = Math.hypot(pn[0] - tp[0], pn[1] - tp[1]) / Math.min(err, 30) * err, x = tp[0], y = tp[1];
-      if (R > 12 && R < 2 * W) svg += `<path d="M${x} ${y - R - 8}V${y - R + 4}M${x} ${y + R - 4}V${y + R + 8}M${x - R - 8} ${y}H${x - R + 4}M${x + R - 4} ${y}H${x + R + 8}" stroke="#7CFF8A" stroke-width="1.6"/>`;
+      if (R > 12 && R < 2 * W) tsvg += `<path d="M${x} ${y - R - 8}V${y - R + 4}M${x} ${y + R - 4}V${y + R + 8}M${x - R - 8} ${y}H${x - R + 4}M${x + R - 4} ${y}H${x + R + 8}" stroke="#7CFF8A" stroke-width="1.6"/>`;
       const ex = x + R * 0.72 + 6, ey = y - R * 0.72 - 4;
-      if (ex < W - 70 && ey > TOP + 12) svg += `<text x="${ex.toFixed(0)}" y="${ey.toFixed(0)}" font-size="11">ERR ${fmtErrEn(err).slice(1)}</text>`;
+      if (ex < W - 70 && ey > TOP + 12) tsvg += `<text x="${ex.toFixed(0)}" y="${ey.toFixed(0)}" font-size="11">ERR ${fmtErrEn(err).slice(1)}</text>`;
     }
   }
   if (inView(tp, 0)) {
     const [x, y] = tp;
-    svg += `<circle cx="${x}" cy="${y}" r="7" stroke="#7CFF8A" stroke-width="1.6" fill="none"/>
+    tsvg += `<circle cx="${x}" cy="${y}" r="7" stroke="#7CFF8A" stroke-width="1.6" fill="none"/>
       <path d="M${x - 19} ${y}H${x - 7}M${x + 7} ${y}H${x + 19}M${x} ${y - 7}V${y - 15}" stroke="#7CFF8A" stroke-width="1.6"/>`;
   } else {
     const g = dirOf(ev.ra, ev.dec), a = arrow(g.ux, g.uy, 30, 9);
-    svg += `<path d="${a.path}" fill="none" stroke="#7CFF8A" stroke-width="1.8"/>`;
+    tsvg += `<path d="${a.path}" fill="none" stroke="#7CFF8A" stroke-width="1.8"/>`;
     pointerLab(`TARGET ${sep(ev.ra, ev.dec).toFixed(1)}°`, a, g.ux, g.uy, 46, "12px", "#7CFF8A", "'Share Tech Mono',monospace");
   }
 
@@ -603,19 +612,22 @@ function draw() {
   if (polar) {
     const pole = P(0, sgn * 90), name = sgn > 0 ? "NCP" : "SCP", ps = (90 - Math.abs(dec0)).toFixed(1);
     if (inView(pole, 10, 30)) {
-      if (tp) svg += `<path d="M${tp[0]} ${tp[1]}L${pole[0].toFixed(1)} ${pole[1].toFixed(1)}" stroke="#7CFF8A" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.8"/>`;
-      svg += `<path d="M${pole[0] - 7} ${pole[1]}h14M${pole[0]} ${pole[1] - 7}v14" stroke="#7CFF8A" stroke-width="1.8"/>
+      if (tp) tsvg += `<path d="M${tp[0]} ${tp[1]}L${pole[0].toFixed(1)} ${pole[1].toFixed(1)}" stroke="#7CFF8A" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.8"/>`;
+      tsvg += `<path d="M${pole[0] - 7} ${pole[1]}h14M${pole[0]} ${pole[1] - 7}v14" stroke="#7CFF8A" stroke-width="1.8"/>
               <text x="${(pole[0] - 12).toFixed(0)}" y="${(pole[1] - 12).toFixed(0)}" font-size="11" text-anchor="end">${name} / POLE ${ps}°</text>`;
       occupied.push({ x: pole[0] - 100, y: pole[1] - 26 }, { x: pole[0] - 40, y: pole[1] - 26 });
-    } else { const g = dirOf(0, sgn * 90), a = arrow(g.ux, g.uy, 18, 5); svg += `<path d="${a.path}" fill="#7CFF8A"/>`;
+    } else { const g = dirOf(0, sgn * 90), a = arrow(g.ux, g.uy, 18, 5); tsvg += `<path d="${a.path}" fill="#7CFF8A"/>`;
       pointerLab(`${name} ${ps}°`, a, g.ux, g.uy, 34, "10px", "#7CFF8A", "'Share Tech Mono',monospace"); }
   }
+
+  const tg = el("tgt"); tg.setAttribute("viewBox", `0 0 ${W} ${H}`); tg.setAttribute("width", W); tg.setAttribute("height", H); tg.innerHTML = tsvg;
+  el("btnTgt").classList.toggle("off", !!tp && Math.hypot(tp[0] - CX, tp[1] - CY) < 6);
 
   // ---- 太陽・月・惑星
   let wedges = "", ticks = "", bodyMarks = "", radarDots = "";
   const radarLabs = [];
   const rpos = (ra, dec, r = 38) => { const g = dirOf(ra, dec), rr = sep(ra, dec) / 180 * r; return [41 + g.ux * rr, 58 + g.uy * rr]; };
-  S.bodies.filter((b) => b.big || S.mode === "solar").forEach((b) => {
+  try { S.bodies.filter((b) => b.big || S.mode === "solar").forEach((b) => {
     const p = P(b.ra, b.dec), s = sep(b.ra, b.dec);
     if (inView(p, 6, TOP)) {
       bodyMarks += dot(p[0], p[1], b.big ? 9 : 4.5);
@@ -627,7 +639,7 @@ function draw() {
     }
     const [rx, ry] = rpos(b.ra, b.dec); radarDots += dot(rx, ry, b.big ? 2.6 : 1.6);
     radarLabs.push({ text: b.key.slice(0, b.big ? 4 : 3), x: rx + 3, y: ry - 10 });
-  });
+  }); } catch (e) { console.warn("太陽・惑星の描画に失敗", e); }
 
   // ---- カタログ（GALAXY：銀河、STAR：恒星）
   let galMarks = "", starMarks = "", catTicks = "", radarCat = "";
@@ -636,7 +648,7 @@ function draw() {
   // 広い範囲を見ているときは、暗い天体を省いて画面が埋まらないようにする
   const magLim = fovX > 30 ? 3.5 : fovX > 12 ? 4.5 : fovX > 5 ? 5.5 : 9;
   const galAll = fovX <= 8;
-  for (const o of list) {
+  try { for (const o of list) {
     const bright = S.mode === "galaxy" ? o[3] !== "D" : o[3] <= 3.5;
     if (S.mode === "galaxy" ? (!galAll && o[3] === "D") : o[3] > magLim) continue;
     const s = sep(o[1], o[2]);
@@ -651,7 +663,7 @@ function draw() {
       }
     }
     if (bright) { offs.push({ o, s }); const [rx, ry] = rpos(o[1], o[2]); radarCat += dot(rx, ry, 0.7); }
-  }
+  } } catch (e) { console.warn("カタログの描画に失敗", e); }
   inside.sort((a, b) => a.rank - b.rank);
   const catLabs = inside.slice(0, 12).map(({ o, p, r }) => S.mode === "galaxy"
     ? { cls: "lc", text: o[0], x: p[0] + 9, y: p[1] - 8, style: `font-size:${o[3] === "A" ? 11 : 9}px;font-weight:${o[3] === "A" ? 700 : 500}` }
@@ -727,7 +739,9 @@ function renderSky(ev) {
   };
   start();
   window.addEventListener("resize", requestDraw);
-  show("ctrlcard");
+  show("ctrlcard"); show("btnTgt");
+  // 拡大率はそのままで、受信した信号の方向を画面の中心に持ってくる
+  el("btnTgt").onclick = () => { if (S.aladin) S.aladin.gotoRaDec(ev.ra, ev.dec); };
   el("btnCenter").onclick = () => { if (S.aladin) { S.aladin.gotoRaDec(ev.ra, ev.dec); S.aladin.setFov(S.fov0); } };
   el("btnWide").onclick = () => { if (S.aladin) S.aladin.setFov(Math.min(120, S.aladin.getFov()[0] * 4)); };
   const r = Math.min(err, 0.5);
