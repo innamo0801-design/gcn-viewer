@@ -69,6 +69,8 @@
   #earthbox { position: relative; height: 46vh; min-height: 280px; border-radius: 8px; overflow: hidden; }
   .explain { display: flex; gap: 12px; align-items: flex-start; }
   .explain svg { flex: 0 0 84px; height: 84px; }
+  .ttl { display: block; color: #fff; font-size: 15px; margin-bottom: 4px; }
+  .explain p { margin: 0 0 6px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   td { padding: 5px 4px; border-bottom: 1px solid rgba(124,255,138,0.2); vertical-align: top; }
   td:first-child { color: #9fc8a6; width: 42%; }
@@ -116,6 +118,9 @@
 </div>
 
 <main>
+  <section class="card hidden" id="explaincard"><h2>現象の説明</h2><div class="explain"><div id="illust"></div><div><b id="explainTitle" class="ttl"></b><div id="explain"></div></div></div></section>
+  <section class="card hidden" id="detcard"><h2>検出器の説明</h2><div class="explain"><div id="detIllust"></div><div><b id="detTitle" class="ttl"></b><div id="detText"></div></div></div>
+    <table id="detSpec" style="margin-top:8px"></table></section>
   <section class="card hidden" id="ctrlcard">
     <div class="btns">
       <button id="btnCenter">通知の位置に戻る</button>
@@ -126,7 +131,6 @@
   </section>
   <section class="card hidden" id="japancard"><h2>日本（東京）から見ると</h2><div id="japan"></div></section>
   <section class="card hidden" id="earthcard"><h2>地球のどこで起きたか</h2><div id="earthbox"><div id="earthmap"></div></div><p class="note" id="earthNote"></p></section>
-  <section class="card hidden" id="explaincard"><h2>どんな現象か</h2><div class="explain"><div id="illust"></div><div id="explain"></div></div></section>
   <section class="card hidden" id="lccard"><h2>明るさの時間変化（光度曲線）</h2><img class="lcimg" id="lc" alt="光度曲線">
     <p class="note">検出から約15分後に作られます。表示されないときは少し待ってから開き直してください。</p></section>
   <section class="card hidden" id="detailcard"><h2>詳しいデータ</h2><table id="detail"></table></section>
@@ -170,6 +174,43 @@ const CLASSES = {
     text: "ニュートリノは、ほとんど何にもぶつからずに宇宙を飛んでくる素粒子です。南極のIceCubeは、氷の中に並べた5千個以上のセンサーで、ニュートリノがまれに氷とぶつかって出す光を捉えます。遠くの活動銀河やブラックホールの周辺など、宇宙の加速器から来た可能性があります。「Gold」は天体由来の可能性が比較的高いもの、「Bronze」はそれより低いものです。" },
 };
 
+// 重力波・MAXI の現象
+const GW_CLASSES = {
+  BBH: { ja: "重力波：ブラックホール同士の合体", en: "GW BBH",
+    text: "太陽の数倍〜数十倍の重さのブラックホール2つが、互いの周りを回りながら近づき、最後に合体して1つになった現象です。合体の瞬間には太陽数個分の質量がエネルギーに変わり、時空のゆがみの波（重力波）として宇宙に広がります。ブラックホール同士の合体はふつう光を出さないので、重力波だけで観測されます。" },
+  BNS: { ja: "重力波：中性子星同士の合体", en: "GW BNS",
+    text: "太陽ほどの重さを直径20kmほどに詰め込んだ中性子星2つが合体した現象です。2017年のGW170817では、重力波の約2秒後にガンマ線バーストが届き、その後「キロノバ」と呼ばれる爆発の光から、金やプラチナなどの重い元素が作られる様子が観測されました。望遠鏡で光を探す価値が最も高い種類です。" },
+  NSBH: { ja: "重力波：中性子星とブラックホールの合体", en: "GW NSBH",
+    text: "中性子星がブラックホールに飲み込まれる合体です。ブラックホールが軽めだと、飲み込まれる前に中性子星が潮の力で引き裂かれ、光を出すことがあります（データ欄の「光を出す可能性」）。" },
+  Burst: { ja: "重力波バースト", en: "GW BURST",
+    text: "波の形を決めずに「短い時間だけ強くなった信号」を探す方法で見つかった重力波の候補です。銀河系の中の超新星爆発など、合体以外の現象の可能性もあります。" },
+  RETRACTION: { ja: "重力波の候補（取り消し）", en: "GW RETRACTED",
+    text: "先に自動で出された重力波の候補が、調べた結果、検出器の雑音など宇宙から来たものではないと判断され、取り消されました。重力波の検出器はとても敏感なので、地面の揺れや機器の不具合で、こうした誤報がときどき出ます。" },
+};
+const MAXI_CLASSES = {
+  unknown: { ja: "X線突発天体", en: "X-RAY TRANSIENT",
+    text: "宇宙のどこかで、急にX線が明るくなった天体です。ガンマ線バースト、ブラックホールや中性子星が周りのガスを急に飲み込み始めたもの（X線新星）、星の表面の巨大なフレアなどの可能性があります。MAXIは約90分ごとに全天を見ているので、「いつもはなかった明るさ」を見つけるのが得意です。" },
+  known: { ja: "X線天体の増光", en: "X-RAY FLARE",
+    text: "カタログに載っている既知のX線天体が、いつもより明るくなって検出されたものです。ブラックホールや中性子星が、連星の相手の星からガスを吸い込んでいる天体（X線連星）は、吸い込む量が変わると数日〜数週間で何倍も明るくなります。明るさの単位 mCrab は、1000 mCrab が「かに星雲」と同じ明るさです。" },
+};
+
+// 検出器の説明
+const DETECTORS = {
+  fermi: { name: "Fermi GBM（フェルミ・ガンマ線バーストモニター）", art: "sat",
+    text: "NASAのフェルミ・ガンマ線宇宙望遠鏡に載っている検出器です。12個のヨウ化ナトリウム結晶と2個のゲルマニウム酸ビスマス結晶が衛星のまわりを向いていて、地球に隠れていない空のすべてを常に見張ります。どの結晶に強く当たったかの差から方向を計算するので、位置の誤差は数度〜十数度と大きめです。",
+    spec: [["観測するもの", "ガンマ線（約8 keV〜40 MeV）"], ["場所", "地球を回る衛星（2008年打ち上げ）"], ["見張る範囲", "地球に隠れていない空の全部"], ["位置の精度", "数度〜十数度"]] },
+  icecube: { name: "IceCube（アイスキューブ・ニュートリノ観測所）", art: "ice",
+    text: "南極点の氷の下、深さ約1,450〜2,450mに、5千個以上の光センサーを86本のケーブルで埋めた観測所です。体積は約1立方キロメートル。ニュートリノがまれに氷の原子とぶつかると、できた粒子が青い光（チェレンコフ光）を出します。その光の届き方から、ニュートリノの来た方向とエネルギーを求めます。",
+    spec: [["観測するもの", "高エネルギーのニュートリノ"], ["場所", "南極点（アムンゼン・スコット基地）"], ["見張る範囲", "全天（地球を通り抜けてくるものも捉える）"], ["位置の精度", "トラック型は約1°以内"]] },
+  maxi: { name: "MAXI（全天X線監視装置）", art: "iss",
+    text: "国際宇宙ステーション（ISS）の日本の実験棟「きぼう」の外に取り付けられた、日本のX線の観測装置です。ISSが約90分で地球を1周するあいだに、細長い視野で空をなでるようにして全天を見ます。いつも見ている全天の地図と比べて、急に明るくなった天体を自動で知らせます。",
+    spec: [["観測するもの", "X線（GSC：2〜30 keV、SSC：0.5〜10 keV）"], ["場所", "ISS「きぼう」の船外（2009年から）"], ["見張る範囲", "約90分ごとに全天"], ["位置の精度", "1°以内"]] },
+  lvk: { name: "LIGO・Virgo・KAGRA（重力波望遠鏡）", art: "lvk",
+    text: "L字型に伸びた長さ数kmの2本の腕にレーザーを往復させ、重力波が通ると腕の長さがわずかに伸び縮みするのを測る装置（レーザー干渉計）です。変化は陽子の大きさの1万分の1ほどしかありません。離れた場所にある複数の検出器に波が届く時間の差から方向を求めるので、可能性のある範囲は細長い帯（バナナ形）になりやすく、検出器の数が多いほど狭くなります。",
+    spec: [["観測するもの", "重力波（時空のゆがみの波）"], ["LIGO", "アメリカ・ハンフォードとリビングストン（腕4km）"], ["Virgo", "イタリア・ピサ近郊（腕3km）"], ["KAGRA", "岐阜県飛騨市神岡の地下（腕3km、鏡を冷やす）"]] },
+};
+const DET_NAME = { H1: "LIGOハンフォード", L1: "LIGOリビングストン", V1: "Virgo", K1: "KAGRA" };
+
 const ART = {
   grb: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff6b3d" stop-opacity="0"/></radialGradient></defs>
     <circle cx="50" cy="50" r="34" fill="url(#g1)"/><polygon points="50,50 40,2 60,2" fill="#9fd3ff" opacity=".85"/><polygon points="50,50 40,98 60,98" fill="#9fd3ff" opacity=".85"/>
@@ -184,9 +225,27 @@ const ART = {
     <g fill="#2f7bd6"><circle cx="30" cy="55" r="3"/><circle cx="50" cy="55" r="3"/><circle cx="70" cy="55" r="3"/><circle cx="30" cy="75" r="3"/><circle cx="50" cy="75" r="3"/><circle cx="70" cy="75" r="3"/></g>
     <line x1="20" y1="4" x2="58" y2="66" stroke="#ff5a5a" stroke-width="3" stroke-dasharray="5 3"/><polygon points="58,66 40,82 76,82" fill="#7bdff2" opacity=".6"/></svg>`,
   sun: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="28" fill="#ffb347"/><path d="M70 30 q18-14 20 6 q-6 6-14 2" fill="none" stroke="#ff6b3d" stroke-width="5"/></svg>`,
+  xray: `<svg viewBox="0 0 100 100"><circle cx="58" cy="52" r="18" fill="#9fd3ff"/><circle cx="58" cy="52" r="9" fill="#fff"/>
+    <path d="M14 70 q20-30 44-18" fill="none" stroke="#ffb347" stroke-width="5" stroke-linecap="round"/><circle cx="16" cy="72" r="8" fill="#ffd27a"/>
+    <g stroke="#7CFF8A" stroke-width="3"><line x1="80" y1="30" x2="92" y2="18"/><line x1="82" y1="52" x2="96" y2="52"/><line x1="80" y1="74" x2="92" y2="86"/></g></svg>`,
+  gw: `<svg viewBox="0 0 100 100"><g fill="none" stroke="#7CFF8A" stroke-width="2" opacity=".7"><circle cx="50" cy="50" r="22"/><circle cx="50" cy="50" r="32"/><circle cx="50" cy="50" r="42"/></g>
+    <circle cx="40" cy="50" r="9" fill="#111" stroke="#9fd3ff" stroke-width="3"/><circle cx="62" cy="50" r="7" fill="#111" stroke="#9fd3ff" stroke-width="3"/></svg>`,
+  sat: `<svg viewBox="0 0 100 100"><rect x="38" y="36" width="24" height="28" rx="3" fill="#c9ffd1"/><rect x="6" y="42" width="28" height="16" fill="#2f7bd6"/><rect x="66" y="42" width="28" height="16" fill="#2f7bd6"/>
+    <g fill="#ffd27a"><circle cx="42" cy="70" r="4"/><circle cx="50" cy="72" r="4"/><circle cx="58" cy="70" r="4"/></g><rect x="44" y="24" width="12" height="12" fill="#9fd3ff"/></svg>`,
+  ice: `<svg viewBox="0 0 100 100"><rect x="0" y="22" width="100" height="6" fill="#e4f7e7"/><rect x="0" y="28" width="100" height="72" fill="#bfe6ff" opacity=".35"/>
+    <g stroke="#9fd3ff" stroke-width="1.5">${[16, 32, 48, 64, 80].map((x) => `<line x1="${x}" y1="40" x2="${x}" y2="96"/>`).join("")}</g>
+    <g fill="#2f7bd6">${[16, 32, 48, 64, 80].map((x) => [48, 60, 72, 84].map((y) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join("")).join("")}</g>
+    <rect x="40" y="10" width="20" height="12" fill="#c9ffd1"/></svg>`,
+  iss: `<svg viewBox="0 0 100 100"><rect x="10" y="46" width="80" height="8" fill="#c9ffd1"/><g fill="#2f7bd6"><rect x="14" y="20" width="14" height="24"/><rect x="72" y="20" width="14" height="24"/><rect x="14" y="56" width="14" height="24"/><rect x="72" y="56" width="14" height="24"/></g>
+    <rect x="40" y="38" width="22" height="24" rx="4" fill="#e4f7e7"/><rect x="44" y="30" width="14" height="8" fill="#ffd27a"/><text x="51" y="36" font-size="5" text-anchor="middle" fill="#111">MAXI</text></svg>`,
+  lvk: `<svg viewBox="0 0 100 100"><path d="M18 82 H90 M18 82 V10" stroke="#c9ffd1" stroke-width="6" stroke-linecap="round"/><rect x="10" y="74" width="16" height="16" fill="#9fd3ff"/>
+    <path d="M18 82 H88" stroke="#ff5a5a" stroke-width="1.5"/><path d="M18 82 V12" stroke="#ff5a5a" stroke-width="1.5"/><circle cx="88" cy="82" r="4" fill="#ffd27a"/><circle cx="18" cy="12" r="4" fill="#ffd27a"/></svg>`,
 };
 
 const SAMPLES = [
+  { label: "X線突発天体（MAXI）— 表示確認用の架空のデータ", q: "mission=MAXI&notice_type=MAXI+Unknown+Source&trigger_num=10123456&stage=notice&time_utc=2026-12-31T00:43:12%2B00:00&ra=256.412&dec=-36.422&error_deg=1&domain=sky&sun_dist=25.62&moon_dist=117&flux_mcrab=245&eband=4.0-10.0+keV&tscale=1+scan" },
+  { label: "X線天体の増光（MAXI・はくちょう座X-1）— 表示確認用の架空のデータ", q: "mission=MAXI&notice_type=MAXI+Known+Source&trigger_num=20012345&stage=notice&time_utc=2026-12-31T02:30:00%2B00:00&ra=299.5903&dec=35.2016&error_deg=0.5&domain=sky&sun_dist=61.2&moon_dist=106.3&maxi_known=1&src_name=Cyg+X-1&src_class=X-ray+binary+%28BH%29&flux_mcrab=1520&eband=2.0-10.0+keV&tscale=1+day" },
+  { label: "重力波：ブラックホール同士の合体 — 表示確認用の架空のデータ", q: "mission=LVK&notice_type=PRELIMINARY&trigger_num=MS261231a&stage=notice&time_utc=2026-12-31T05:08:44.512000%2B00:00&ra=200.39062&dec=-38.30092&error_deg=21.41586&domain=sky&far_per_year=0.0101&superevent_id=MS261231a&alert_type=PRELIMINARY&significant=1&group=CBC&gw_class=BBH&gw_class_prob=97&gw_classes=BBH:97,Terrestrial:2,NSBH:1,BNS:0&terrestrial_prob=2&has_ns=0.02&dist_mpc=1250&dist_std=380&area90=1441&instruments=H1,L1,V1&contour90=1510.-571_1485.-557_1455.-553_1428.-545_1395.-545_1375.-533_1345.-535_1325.-522_1306.-505_1280.-510_1265.-495_1260.-478_1275.-462_1290.-449_1315.-450_1334.-435_1350.-448_1365.-434_1380.-448_1405.-448_1425.-437_1450.-437_1470.-446_1494.-445_1514.-435_1540.-434_1565.-434_1575.-418_1593.-430_1619.-430_1634.-415_1660.-417_1680.-409_1704.-400_1730.-402_1750.-392_1771.-385_1789.-375_1812.-375_1828.-360_1850.-361_1870.-346_1885.-330_1900.-342_1915.-328_1930.-315_1950.-315_1965.-302_1985.-292_1994.-275_2010.-286_2025.-272_2040.-258_2052.-245_2069.-235_2085.-220_2102.-215_2120.-210_2135.-196_2150.-182_2165.-172_2178.-160_2193.-145_2210.-134_2222.-120_2235.-107_2250.-98_2263.-85_2275.-73_2290.-63_2304.-50_2319.-40_2334.-25_2355.-30_2370.-16_2385.-2_2400.6_2417.0_2433.-10_2424.-25_2425.-42_2430.-60_2418.-75_2400.-89_2402.-110_2387.-125_2370.-140_2372.-160_2357.-175_2345.-188_2345.-210_2330.-222_2315.-235_2302.-250_2288.-265_2275.-279_2260.-294_2244.-305_2230.-320_2215.-334_2204.-350_2190.-364_2175.-378_2160.-391_2145.-407_2130.-421_2105.-425_2085.-439_2065.-452_2046.-465_2025.-479_2005.-491_1975.-495_1952.-505_1930.-517_1905.-525_1875.-530_1845.-540_1821.-550_1790.-552_1763.-545_1735.-549_1721.-565_1690.-561_1660.-567_1630.-572_1608.-560_1578.-565_1545.-567_1510.-571" },
   { label: "高エネルギーニュートリノ（IceCube Gold）— 2026/12/23 の実際の通知",
     q: { mission: "IceCube", stage: "notice", notice_type: "ICECUBE Astrotrack Gold", trigger_num: 14408804,
          time_utc: "2026-12-23T06:45:32+00:00", ra: 225.31, dec: -22.91, error_deg: 0.19583, domain: "sky",
@@ -217,7 +276,9 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const STAGE = { alert: "第一報（位置なし）", flt: "速報位置（衛星上で計算）", gnd: "地上解析の位置", fin: "最終位置", notice: "通知", test: "テスト通知" };
 const STAGE_EN = { alert: "ALERT", flt: "FLT POS", gnd: "GND POS", fin: "FIN POS", notice: "NOTICE", test: "TEST" };
 const NUM_KEYS = ["trigger_num", "ra", "dec", "error_deg", "most_likely_prob", "second_likely_prob", "sc_lat", "sc_lon",
-                  "signif", "energy_tev", "signalness", "far_per_year", "revision", "sun_dist", "moon_dist"];
+                  "signif", "energy_tev", "signalness", "far_per_year", "revision", "sun_dist", "moon_dist",
+                  "flux_mcrab", "maxi_known", "significant", "gw_class_prob", "terrestrial_prob", "has_ns", "has_remnant",
+                  "dist_mpc", "dist_std", "area90", "duration", "central_frequency"];
 const num = (v) => v != null && v !== "" && !isNaN(v);
 
 function readEvent() {
@@ -228,14 +289,23 @@ function readEvent() {
   return ev;
 }
 function classInfo(ev) {
+  if (ev.mission === "LVK") {
+    const key = ev.alert_type === "RETRACTION" ? "RETRACTION" : ev.group === "Burst" ? "Burst" : ev.gw_class;
+    const c = GW_CLASSES[key] || { ja: "重力波", en: "GW", text: "重力波の候補です。" };
+    return { ...c, domain: "sky", art: "gw", det: "lvk" };
+  }
+  if (ev.mission === "MAXI") {
+    const known = ev.maxi_known === 1, c = MAXI_CLASSES[known ? "known" : "unknown"];
+    return { ...c, ja: known && ev.src_name ? `${c.ja}（${ev.src_name}）` : c.ja, domain: "sky", art: "xray", det: "maxi" };
+  }
   if (ev.mission === "IceCube") {
     const grade = /gold/i.test(ev.notice_type || "") ? "Gold" : /bronze/i.test(ev.notice_type || "") ? "Bronze" : "";
-    return { ...CLASSES.icecube, ja: `${CLASSES.icecube.ja}（IceCube${grade ? " " + grade : ""}）`, grade };
+    return { ...CLASSES.icecube, ja: `${CLASSES.icecube.ja}（IceCube${grade ? " " + grade : ""}）`, grade, det: "icecube" };
   }
   const key = (ev.most_likely || "").toLowerCase();
-  if (CLASSES[key]) return CLASSES[key];
-  if (!key && (ev.stage === "gnd" || ev.stage === "fin")) return CLASSES.grb;
-  return { ja: ev.most_likely || "未判定", en: (ev.most_likely || "UNKNOWN").toUpperCase(), domain: ev.domain || "unknown", art: "grb",
+  if (CLASSES[key]) return { ...CLASSES[key], det: "fermi" };
+  if (!key && (ev.stage === "gnd" || ev.stage === "fin")) return { ...CLASSES.grb, det: "fermi" };
+  return { ja: ev.most_likely || "未判定", en: (ev.most_likely || "UNKNOWN").toUpperCase(), domain: ev.domain || "unknown", art: "grb", det: /fermi/i.test(ev.mission || "") ? "fermi" : null,
            text: "自動判定の結果が辞書にない現象です。詳しいデータを確認してください。" };
 }
 function altAz(ra, dec, date) {
@@ -313,7 +383,7 @@ function ephem(date) {
 }
 
 // ===================================================================== 状態
-const S = { ev: null, ci: null, mode: "galaxy", cat: { s: [], g: [] }, bodies: ephem(new Date()), aladin: null, fov0: 10, survey: "" };
+const S = { contour: null, ev: null, ci: null, mode: "galaxy", cat: { s: [], g: [] }, bodies: ephem(new Date()), aladin: null, fov0: 10, survey: "" };
 try { const m = localStorage.getItem("gcnMode"); if (["galaxy", "star", "solar"].includes(m)) S.mode = m; } catch (e) {}
 
 // ===================================================================== ヘッダー（毎秒）
@@ -339,7 +409,20 @@ function renderData(ev, ci) {
   const rows = [], add = (k, v) => { if (v != null && v !== "") rows.push(`<div class="r"><span>${k}</span><span>${esc(v)}</span></div>`); };
   let prob = null;
   const hasPos = num(ev.ra) && num(ev.dec);
-  if (ev.mission === "IceCube") {
+  if (ev.mission === "LVK") {
+    add("PHENOMENON", ci.en);
+    add("EVENT", ev.superevent_id || ev.trigger_num || "--");
+    if (ev.alert_type === "RETRACTION") { add("STATUS", "RETRACTED"); el("data").innerHTML = rows.join(""); return; }
+    add("DISTANCE", num(ev.dist_mpc) ? `${Math.round(ev.dist_mpc).toLocaleString("en-US")}${num(ev.dist_std) ? "±" + Math.round(ev.dist_std) : ""} Mpc` : "--");
+    if (num(ev.gw_class_prob)) prob = +ev.gw_class_prob;
+    var bottom = [["AREA 90%", num(ev.area90) ? `${Math.round(ev.area90).toLocaleString("en-US")} deg²` : "--"],
+                  ["DETECTORS", (ev.instruments || "--").replace(/,/g, " ")]];
+  } else if (ev.mission === "MAXI") {
+    add("PHENOMENON", ci.en);
+    add(ev.src_name ? "SOURCE" : "BAND", ev.src_name || ev.eband || "--");
+    add("FLUX", num(ev.flux_mcrab) ? `${Math.round(ev.flux_mcrab).toLocaleString("en-US")} mCrab` : "--");
+    var bottom = [["ERROR", fmtErrEn(ev.error_deg)]];
+  } else if (ev.mission === "IceCube") {
     add("PHENOMENON", "NEUTRINO");
     add("GRADE", (ci.grade || "--").toUpperCase());
     add("ENERGY", num(ev.energy_tev) ? `${Math.round(ev.energy_tev).toLocaleString("en-US")} TeV` : "--");
@@ -357,7 +440,11 @@ function renderData(ev, ci) {
   if (prob != null) rows.push(`<div class="r" style="align-items:center"><span>PROB</span><span style="display:flex;align-items:center;gap:4px">
     <span class="bar"><i style="width:${Math.max(0, Math.min(100, prob)) * 0.97}%"></i></span>${prob.toFixed(0)}%</span></div>`);
   bottom.forEach(([k, v]) => add(k, v));
-  if (hasPos && ci.domain !== "earth") {
+  if (hasPos && ci.domain !== "earth" && ev.mission === "LVK") {
+    add("CONSTELL.", constellation(ev.ra, ev.dec));
+    add("PEAK", `${hms(ev.ra).slice(0, 5)} ${dms(ev.dec).slice(0, 3)}°`);
+    rows.push(`<span id="horizon"></span>`);
+  } else if (hasPos && ci.domain !== "earth") {
     add("CONSTELLATION", constellation(ev.ra, ev.dec));
     add("RA", hms(ev.ra, ev.error_deg < 0.5 ? 1 : 0));
     add("DEC", dms(ev.dec));
@@ -473,8 +560,21 @@ function draw() {
   const pointerLab = (text, a, ux, uy, back, size, color, font) => pointers.push({ cls: "lp", text, x: a.ex - ux * back - 45, y: Math.max(TOP, Math.min(H - 20, a.ey - uy * (back - 2) - 7)),
     style: `font-size:${size};color:${color};font-family:${font}` });
 
+  // ---- 重力波：90%の範囲の輪郭（本当の座標）
+  if (S.contour) {
+    let d = "";
+    S.contour.forEach((ln) => { const pts = ln.map(([r, dd]) => P(r, dd));
+      // 画面の反対側へ飛ぶ線（大きく離れた点どうし）はつながない
+      for (let i = 1; i < pts.length; i++) if (pts[i] && pts[i - 1] && Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > W * 0.6) pts[i - 1] = null;
+      d += line(pts); });
+    svg += `<path d="${d}" stroke="#7CFF8A" stroke-width="1.5" fill="none" stroke-dasharray="6 4"/>`;
+    if (tp && tp[0] < W - 120 && tp[1] > TOP + 30) {
+      svg += `<text x="${(tp[0] + 14).toFixed(0)}" y="${(tp[1] - 14).toFixed(0)}" font-size="11">90% ${Math.round(ev.area90 || 0).toLocaleString("en-US")} deg²</text>`;
+      occupied.push({ x: tp[0] + 14, y: tp[1] - 26 }, { x: tp[0] + 70, y: tp[1] - 26 });
+    }
+  }
   // ---- 通知の位置と誤差の円（本当の座標）
-  if (err) {
+  if (err && !S.contour) {
     const pts = [], td = ev.dec * D, r = Math.min(err, 89) * D;
     for (let i = 0; i <= 96; i++) { const b = i / 96 * 2 * Math.PI;
       const dd = Math.asin(Math.sin(td) * Math.cos(r) + Math.cos(td) * Math.sin(r) * Math.cos(b));
@@ -533,8 +633,12 @@ function draw() {
   let galMarks = "", starMarks = "", catTicks = "", radarCat = "";
   const list = S.mode === "galaxy" ? S.cat.g : S.mode === "star" ? S.cat.s : [];
   const inside = [], offs = [];
+  // 広い範囲を見ているときは、暗い天体を省いて画面が埋まらないようにする
+  const magLim = fovX > 30 ? 3.5 : fovX > 12 ? 4.5 : fovX > 5 ? 5.5 : 9;
+  const galAll = fovX <= 8;
   for (const o of list) {
     const bright = S.mode === "galaxy" ? o[3] !== "D" : o[3] <= 3.5;
+    if (S.mode === "galaxy" ? (!galAll && o[3] === "D") : o[3] > magLim) continue;
     const s = sep(o[1], o[2]);
     if (s < diag / 2 + 0.5) {
       const p = P(o[1], o[2]);
@@ -597,6 +701,10 @@ function draw() {
 function renderSky(ev) {
   const err = num(ev.error_deg) && ev.error_deg > 0 ? +ev.error_deg : 1;
   S.fov0 = Math.min(120, Math.max(0.5, err * 4.5));
+  if (ev.contour90) {
+    S.contour = ev.contour90.split("~").map((ln) => ln.split("_").map((pt) => pt.split(".").map((v) => Number(v) / 10)));
+    S.fov0 = Math.min(120, Math.max(12, Math.sqrt(ev.area90 || 400) * 1.7));
+  }
   S.survey = S.fov0 > 20 ? "P/Mellinger/color" : "P/DSS2/color";
   let tries = 0;
   const start = () => {
@@ -655,24 +763,36 @@ function renderJapan(ev) {
   if (ev.time_utc) lines.push(say("発生したとき", altAz(ev.ra, ev.dec, new Date(ev.time_utc))));
   lines.push(say("今", altAz(ev.ra, ev.dec, new Date())));
   if (ev.dec < OBSERVER.lat - 90) lines.push("この方向は南の空の低すぎる位置にあり、日本からは一年中見えません。");
-  lines.push(`<span class="note">方角は${OBSERVER.name}から見た場合です。南中したときの最大の高度は約 ${(90 - Math.abs(OBSERVER.lat - ev.dec)).toFixed(0)}° です。ガンマ線やニュートリノは目には見えません。</span>`);
+  lines.push(`<span class="note">方角は${OBSERVER.name}から見た場合です。南中したときの最大の高度は約 ${(90 - Math.abs(OBSERVER.lat - ev.dec)).toFixed(0)}° です。ガンマ線・X線・ニュートリノ・重力波は、目には見えません。</span>`);
   el("japan").innerHTML = lines.join("<br>"); show("japancard");
 }
 function renderDetail(ev, ci) {
   const rows = [
-    ["観測装置", ev.mission], ["発生（日本時間）", fmtJst(ev.time_utc)], ["発生（世界時）", ev.time_utc],
+    ["観測装置", ev.mission === "LVK" ? "LIGO・Virgo・KAGRA" : ev.mission], ["発生（日本時間）", fmtJst(ev.time_utc)], ["発生（世界時）", ev.time_utc],
     ["判定", ci.ja + (num(ev.most_likely_prob) ? ` ${ev.most_likely_prob}%` : "")],
     ["次点の判定", ev.second_likely ? `${ev.second_likely} ${ev.second_likely_prob ?? ""}%` : null],
-    ["段階", ev.mission === "IceCube" ? (ev.revision ? `更新情報 第${ev.revision}版` : "第一報") : (STAGE[ev.stage] || ev.stage)],
-    ["赤経・赤緯（J2000）", num(ev.ra) ? `${(+ev.ra).toFixed(3)}°, ${(+ev.dec).toFixed(3)}°` : null],
-    ["位置の誤差", num(ev.error_deg) ? fmtErrJa(+ev.error_deg) : null],
+    ["段階", ev.mission === "IceCube" ? (ev.revision ? `更新情報 第${ev.revision}版` : "第一報")
+           : ev.mission === "LVK" ? ({ EARLYWARNING: "合体前の早期警報", PRELIMINARY: "速報", INITIAL: "初報（人が確認済み）", UPDATE: "更新", RETRACTION: "取り消し" }[ev.alert_type] || ev.alert_type)
+           : ev.mission === "MAXI" ? (ev.maxi_known === 1 ? "既知の天体" : "未知の天体") : (STAGE[ev.stage] || ev.stage)],
+    [ev.mission === "LVK" ? "いちばん可能性が高い方向" : "赤経・赤緯（J2000）", num(ev.ra) ? `${(+ev.ra).toFixed(3)}°, ${(+ev.dec).toFixed(3)}°` : null],
+    ["位置の誤差", num(ev.error_deg) && ev.mission !== "LVK" ? fmtErrJa(+ev.error_deg) : null],
     ["信号の強さ", num(ev.signif) ? `${ev.signif}σ` : null],
     ["推定エネルギー", num(ev.energy_tev) ? `${Number(ev.energy_tev).toLocaleString()} TeV` : null],
     ["宇宙由来の確率", num(ev.signalness) ? `${(ev.signalness * 100).toFixed(0)}%` : null],
     ["誤報の頻度", num(ev.far_per_year) && ev.far_per_year > 0 ? `年${ev.far_per_year}回（約${(1 / ev.far_per_year).toFixed(1)}年に1回）` : null],
     ["衛星の真下", num(ev.sc_lat) ? `緯度 ${ev.sc_lat}° 経度 ${ev.sc_lon}°` : null],
     ["太陽からの角度", ev.sun_dist ? `${ev.sun_dist}°` : null], ["月からの角度", ev.moon_dist ? `${ev.moon_dist}°` : null],
-    ["識別番号", ev.trigger_num ? `#${ev.trigger_num}` : null],
+    ["天体", ev.src_name ? `${ev.src_name}${ev.src_class ? "（" + ev.src_class + "）" : ""}` : null],
+    ["明るさ", num(ev.flux_mcrab) ? `${ev.flux_mcrab} mCrab（1000 mCrab ＝ かに星雲）` : null],
+    ["エネルギーの範囲", ev.eband], ["検出の時間幅", ev.tscale],
+    ["重力波の分類", ev.gw_classes ? ev.gw_classes.split(",").map((x) => x.replace(":", " ") + "%").join(" / ") : null],
+    ["距離", num(ev.dist_mpc) ? `約 ${Math.round(ev.dist_mpc).toLocaleString()} Mpc（約${(ev.dist_mpc * 3.2616 / 100).toFixed(1)}億光年）${num(ev.dist_std) ? "、誤差 ±" + Math.round(ev.dist_std) + " Mpc" : ""}` : null],
+    ["90%の範囲の面積", num(ev.area90) ? `${Math.round(ev.area90).toLocaleString()} 平方度（満月約${Math.round(ev.area90 / 0.2).toLocaleString()}個分）` : null],
+    ["中性子星を含む確率", num(ev.has_ns) ? `${(ev.has_ns * 100).toFixed(0)}%` : null],
+    ["光を出す可能性", num(ev.has_remnant) ? `${(ev.has_remnant * 100).toFixed(0)}%` : null],
+    ["検出器", ev.instruments ? ev.instruments.split(",").map((x) => DET_NAME[x] || x).join("・") : null],
+    ["同時検出", ev.external],
+    ["識別番号", ev.superevent_id || (ev.trigger_num ? `#${ev.trigger_num}` : null)],
   ].filter(([, v]) => v != null && v !== "");
   el("detail").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join(""); show("detailcard");
 }
@@ -697,7 +817,9 @@ function renderDetail(ev, ci) {
   S.ev = ev; S.ci = classInfo(ev);
   const ci = S.ci;
   document.title = `${ci.ja}｜GCN`;
-  el("inst").textContent = (ev.mission || "GCN").toUpperCase();
+  const INST = { LVK: "LIGO·VIRGO·KAGRA" };
+  el("inst").textContent = INST[ev.mission] || (ev.mission || "GCN").toUpperCase();
+  if (el("inst").textContent.length > 10) { el("inst").style.fontSize = "13px"; el("inst").style.letterSpacing = "1px"; }
   if (ev.time_utc) el("evTime").textContent = `${fmtMD(new Date(ev.time_utc), 9)} JST`;
   tick();
   renderData(ev, ci); updateHorizon();
@@ -710,6 +832,9 @@ function renderDetail(ev, ci) {
     el("earthNote").textContent = "";
   } else if (hasPos) {
     renderSky(ev); renderJapan(ev);
+  } else if (ev.alert_type === "RETRACTION") {
+    skyMsg(`${ev.superevent_id || "この重力波の候補"} は取り消されました。宇宙から来た信号ではなかったと判断されています。`);
+    el("modes").style.visibility = "hidden";
   } else {
     skyMsg("この通知には、まだ位置の情報がありません（第一報）。位置が決まると次の通知が届きます。");
   }
@@ -719,7 +844,17 @@ function renderDetail(ev, ci) {
       ? "赤い点はフェルミ衛星の真下の地点です。TGFは衛星から見通せる範囲の雷雲で起きるので、緑の円（半径約800km）の中のどこかの雷雲が発生源と考えられます。"
       : "赤い点は検出したときのフェルミ衛星の真下の地点です。緑の円はおおよその目安です。";
   }
-  el("illust").innerHTML = ART[ci.art] || ART.grb; el("explain").textContent = ci.text; show("explaincard");
+  el("illust").innerHTML = ART[ci.art] || ART.grb; el("explainTitle").textContent = ci.ja; el("explain").textContent = ci.text;
+  if (ev.mission === "LVK" && num(ev.dist_mpc)) el("explain").textContent += `　今回の推定距離は約${(ev.dist_mpc * 3.2616 / 100).toFixed(1)}億光年で、いま届いた重力波はそれだけ昔に出たものです。`;
+  if (ev.mission === "MAXI" && ev.src_class) el("explain").textContent += `　今回の天体の種類：${ev.src_class}`;
+  show("explaincard");
+  const det = DETECTORS[ci.det];
+  if (det) {
+    el("detIllust").innerHTML = ART[det.art] || ""; el("detTitle").textContent = det.name; el("detText").textContent = det.text;
+    let spec = det.spec.slice();
+    if (ev.mission === "LVK" && ev.instruments) spec.push(["今回使われた検出器", ev.instruments.split(",").map((x) => DET_NAME[x] || x).join("・")]);
+    el("detSpec").innerHTML = spec.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join(""); show("detcard");
+  }
   if (ev.lc_url) { el("lc").src = ev.lc_url.replace(/^http:/, "https:"); show("lccard"); }
   renderDetail(ev, ci);
 })();
