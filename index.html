@@ -2,114 +2,136 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>GCN ビューア</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-  :root {
-    --bg: #0b0f1a; --card: #141a29; --line: #263049; --text: #e8ecf5; --muted: #9aa5bd;
-    --sky: #7bb8ff; --earth: #66d19e; --sun: #ffb347; --unknown: #b8b8c8; --accent: #ff5a5a;
-  }
+  :root { --g: #7CFF8A; --g2: #c9ffd1; --g3: #b9f7c2; --bg: #05080c; --sky: #020305; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
-         line-height: 1.6; }
-  main { max-width: 760px; margin: 0 auto; padding: 12px 12px 40px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-          padding: 14px 16px; margin-bottom: 12px; }
-  h1 { font-size: 1.25rem; margin: 6px 0 2px; line-height: 1.35; }
-  h2 { font-size: 1rem; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
-  .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .8rem;
-           font-weight: 700; color: #0b0f1a; }
-  .meta { color: var(--muted); font-size: .9rem; }
-  .big { font-size: 1.05rem; }
-  #aladin { width: 100%; height: 62vh; min-height: 340px; border-radius: 10px; overflow: hidden; }
-  #earthmap { width: 100%; height: 50vh; min-height: 300px; border-radius: 10px; }
-  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  button, .btn { background: #1f2840; color: var(--text); border: 1px solid var(--line);
-                 border-radius: 99px; padding: 7px 14px; font-size: .88rem; cursor: pointer;
-                 text-decoration: none; }
-  button.on { background: var(--sky); color: #0b0f1a; border-color: var(--sky); }
-  .legend { font-size: .82rem; color: var(--muted); margin-top: 8px; }
-  .legend span { display: inline-block; margin-right: 12px; }
-  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px;
-         vertical-align: middle; }
-  .explain { display: flex; gap: 14px; align-items: flex-start; }
-  .explain svg { flex: 0 0 96px; height: 96px; }
-  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-  td { padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  td:first-child { color: var(--muted); width: 42%; }
-  img.lc { width: 100%; border-radius: 8px; background: #fff; }
-  .note { font-size: .82rem; color: var(--muted); }
-  .samples a { display: block; padding: 10px 0; color: var(--sky); border-bottom: 1px solid var(--line);
-               text-decoration: none; }
-  .hidden { display: none; }
+  html, body { margin: 0; background: var(--bg); color: var(--g); }
+  body { font-family: 'Share Tech Mono', ui-monospace, monospace; -webkit-text-size-adjust: 100%; }
+  .jp { font-family: 'Noto Sans JP', -apple-system, "Hiragino Sans", sans-serif; }
+  .hidden { display: none !important; }
+
+  /* ---------- 1画面目（HUD） ---------- */
+  #hud { max-width: 480px; margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  #head { display: grid; grid-template-columns: 106px minmax(0, 1fr) 106px; gap: 4px; align-items: start; }
+  #clock { display: flex; flex-direction: column; font-size: 10px; line-height: 1.4; white-space: nowrap; }
+  #clock .k, .modes .k { color: var(--g3); }
+  #center { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 2px; text-align: center; min-width: 0; }
+  #inst { font-size: 18px; letter-spacing: 2px; white-space: nowrap; }
+  #what { font-size: 12px; font-weight: 700; white-space: nowrap; }
+  #what b { color: var(--g); } #what span { color: #fff; }
+  .modes { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 10px; line-height: 1.4; }
+  .modes button { background: transparent; border: 1px solid transparent; color: var(--g); font-family: inherit; font-size: 11px;
+                  text-align: right; padding: 2px 6px; cursor: pointer; min-height: 22px; width: 100px; }
+  .modes button.on { border-color: var(--g); background: rgba(124,255,138,0.12); }
+
+  #sky { position: relative; width: 100%; aspect-ratio: 370 / 470; max-height: calc(100dvh - 290px); min-height: 320px;
+         border-radius: 10px; overflow: hidden; background: var(--sky); }
+  #aladin, #earthmap, #earthmap0 { position: absolute; inset: 0; }
+  #ov, #lab { position: absolute; inset: 0; pointer-events: none; }
+  #ov { filter: drop-shadow(0 0 2px rgba(124,255,138,0.75)); }
+  #ov text { font-family: 'Share Tech Mono', monospace; fill: var(--g); }
+  #lab span { position: absolute; white-space: nowrap; }
+  .lg { font-size: 10px; text-shadow: 0 0 2px rgba(124,255,138,0.75); }
+  .lc { font-family: 'Noto Sans JP', sans-serif; color: var(--g2); text-shadow: 0 0 3px var(--sky), 0 0 2px var(--sky); }
+  .lp { width: 90px; text-align: center; line-height: 1.15; text-shadow: 0 0 3px var(--sky), 0 0 2px rgba(124,255,138,0.75); }
+  #skymsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center;
+            font-size: 13px; line-height: 1.7; color: var(--g2); }
+
+  #bottom { display: grid; grid-template-columns: 84px minmax(0, 1fr) 84px; gap: 6px; height: 150px; }
+  .box { position: relative; width: 84px; height: 150px; border: 1px solid var(--g); background: rgba(124,255,138,0.06); }
+  #radar svg { position: absolute; inset: 0; }
+  #radar > span, #radarLab span { position: absolute; font-size: 8px; white-space: nowrap; text-shadow: 0 0 3px var(--sky); }
+  #radarFoot { position: absolute; left: 5px; right: 5px; bottom: 5px; display: flex; flex-direction: column; font-size: 9px; line-height: 1.35; }
+  #data { display: flex; flex-direction: column; font-size: 11px; line-height: 1.42; padding: 0 2px; min-width: 0; }
+  #data .r { display: flex; justify-content: space-between; gap: 6px; }
+  #data .r span:last-child { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { width: 70px; height: 9px; border: 1px solid var(--g); position: relative; display: inline-block; }
+  .bar i { position: absolute; left: 1px; top: 1px; bottom: 1px; background: var(--g); }
+  /* 右下の宇宙船の画像（ship.png を同じ場所に置くと表示されます） */
+  #ship { background: rgba(124,255,138,0.04); overflow: hidden; }
+  #ship img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+  /* ---------- 2画面目以降（下にスクロール） ---------- */
+  main { max-width: 480px; margin: 0 auto; padding: 4px 10px 40px; }
+  .card { border: 1px solid rgba(124,255,138,0.45); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+          background: rgba(124,255,138,0.04); color: #e4f7e7; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; line-height: 1.7; }
+  .card h2 { font-size: 13px; margin: 0 0 8px; color: var(--g); font-weight: 700; letter-spacing: 1px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btns button { background: transparent; color: var(--g); border: 1px solid var(--g); border-radius: 99px; padding: 6px 14px;
+                 font-family: 'Noto Sans JP', sans-serif; font-size: 13px; cursor: pointer; }
+  .btns button.on { background: rgba(124,255,138,0.2); }
+  .note { font-size: 12px; color: #9fc8a6; }
+  #earthbox { position: relative; height: 46vh; min-height: 280px; border-radius: 8px; overflow: hidden; }
+  .explain { display: flex; gap: 12px; align-items: flex-start; }
+  .explain svg { flex: 0 0 84px; height: 84px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 5px 4px; border-bottom: 1px solid rgba(124,255,138,0.2); vertical-align: top; }
+  td:first-child { color: #9fc8a6; width: 42%; }
+  img.lcimg { width: 100%; border-radius: 6px; background: #fff; }
+  .samples a { display: block; padding: 10px 0; color: var(--g); border-bottom: 1px solid rgba(124,255,138,0.2); text-decoration: none; }
 </style>
 </head>
 <body>
-<main>
-  <!-- 見出し -->
-  <section class="card" id="head">
-    <span class="badge" id="badge">-</span>
-    <h1 id="title">GCN ビューア</h1>
-    <div class="meta" id="sub"></div>
-  </section>
+<div id="hud">
+  <div id="head">
+    <div id="clock">
+      <span class="k">EVENT TIME</span><span id="evTime">--</span>
+      <span class="k">ELAPSED</span><span id="elapsed">--</span>
+      <span id="nowUtc">UTC --</span><span id="nowJst">JST --</span>
+    </div>
+    <div id="center">
+      <span id="inst">GCN</span>
+      <span id="what" class="jp"><b>≪</b><span id="whatText">受信方向を天空に表示</span><b>≫</b></span>
+    </div>
+    <div class="modes" id="modes">
+      <span class="k">DISPLAY MODE</span>
+      <button data-mode="galaxy">GALAXY</button>
+      <button data-mode="star">STAR</button>
+      <button data-mode="solar">SOLAR SYSTEM</button>
+    </div>
+  </div>
 
-  <!-- 星空 -->
-  <section class="card hidden" id="skycard">
-    <h2>空のどの方向から来たか</h2>
+  <div id="sky">
     <div id="aladin"></div>
+    <svg id="ov" aria-hidden="true"></svg>
+    <div id="lab"></div>
+    <div id="skymsg" class="jp hidden"></div>
+  </div>
+
+  <div id="bottom">
+    <div class="box" id="radar" role="img" aria-label="今見ている方向を中心にしたレーダー">
+      <svg width="82" height="148" viewBox="0 0 82 148" id="radarSvg"></svg>
+      <span style="top:6px;left:38px">N</span><span style="top:53px;left:2px">E</span>
+      <div id="radarLab"></div>
+      <div id="radarFoot"><span>RADAR / VIEW</span><span>RING 60° 120°</span><span id="radarMode">--</span></div>
+    </div>
+    <div id="data"></div>
+    <div class="box" id="ship" aria-label="宇宙船の画像"><img src="ship.png" alt="" onerror="this.remove()"></div>
+  </div>
+</div>
+
+<main>
+  <section class="card hidden" id="ctrlcard">
     <div class="btns">
-      <button id="btnAll">全天を表示</button>
       <button id="btnCenter">通知の位置に戻る</button>
-      <button id="btnSimbad">周辺の天体を表示</button>
+      <button id="btnWide">広く見る</button>
+      <button id="btnSimbad">周辺の天体（SIMBAD）</button>
     </div>
-    <div class="legend">
-      <span><i class="dot" style="background:var(--accent)"></i>通知の位置と誤差の範囲</span>
-      <span><i class="dot" style="background:#ffd166"></i>有名な天体</span>
-      <span><i class="dot" style="background:#7bdff2"></i>周辺の天体（SIMBAD）</span>
-    </div>
-    <p class="note" id="simbadNote"></p>
+    <p class="note" id="simbadNote" style="margin:8px 0 0">星空は指で動かしたり、2本指で拡大・縮小できます。</p>
   </section>
-
-  <!-- 日本から見た方角 -->
-  <section class="card hidden" id="japancard">
-    <h2>日本（東京）から見ると</h2>
-    <div id="japan"></div>
-  </section>
-
-  <!-- 地球 -->
-  <section class="card hidden" id="earthcard">
-    <h2>地球のどこで起きたか</h2>
-    <div id="earthmap"></div>
-    <p class="note" id="earthNote"></p>
-  </section>
-
-  <!-- 解説 -->
-  <section class="card hidden" id="explaincard">
-    <h2>どんな現象か</h2>
-    <div class="explain"><div id="illust"></div><div id="explain"></div></div>
-  </section>
-
-  <!-- 光度曲線 -->
-  <section class="card hidden" id="lccard">
-    <h2>明るさの時間変化（光度曲線）</h2>
-    <img class="lc" id="lc" alt="光度曲線">
-    <p class="note">検出から約15分後に作られます。表示されないときは少し待ってから開き直してください。</p>
-  </section>
-
-  <!-- 詳細 -->
-  <section class="card hidden" id="detailcard">
-    <h2>詳しいデータ</h2>
-    <table id="detail"></table>
-  </section>
-
-  <!-- サンプル（URL に値が無いとき） -->
-  <section class="card hidden" id="samplecard">
-    <h2>表示の確認用サンプル</h2>
-    <p class="note">通知から開くと、その通知の内容が表示されます。下のサンプルで見た目を確認できます。</p>
-    <div class="samples" id="samples"></div>
-  </section>
+  <section class="card hidden" id="japancard"><h2>日本（東京）から見ると</h2><div id="japan"></div></section>
+  <section class="card hidden" id="earthcard"><h2>地球のどこで起きたか</h2><div id="earthbox"><div id="earthmap"></div></div><p class="note" id="earthNote"></p></section>
+  <section class="card hidden" id="explaincard"><h2>どんな現象か</h2><div class="explain"><div id="illust"></div><div id="explain"></div></div></section>
+  <section class="card hidden" id="lccard"><h2>明るさの時間変化（光度曲線）</h2><img class="lcimg" id="lc" alt="光度曲線">
+    <p class="note">検出から約15分後に作られます。表示されないときは少し待ってから開き直してください。</p></section>
+  <section class="card hidden" id="detailcard"><h2>詳しいデータ</h2><table id="detail"></table></section>
+  <section class="card hidden" id="samplecard"><h2>表示の確認用サンプル</h2>
+    <p class="note">通知から開くと、その通知の内容が表示されます。下のサンプルで見た目を確認できます。</p><div class="samples" id="samples"></div></section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -117,66 +139,37 @@
 <script>
 // ===================================================================== 設定
 const OBSERVER = { name: "東京", lat: 35.68, lon: 139.77 };
+const CATALOG_URL = "catalog.json";   // 恒星5,022・銀河10,490のカタログ（同じ場所に置く）
+const POLAR_DEC = 70;                  // 中心の赤緯の絶対値がこれを超えたら極付近モード
 
 // ===================================================================== 現象の辞書
-const DOMAIN = {
-  sky:     { ja: "宇宙", color: "var(--sky)" },
-  sun:     { ja: "太陽", color: "var(--sun)" },
-  earth:   { ja: "地球", color: "var(--earth)" },
-  unknown: { ja: "不明", color: "var(--unknown)" },
-};
-
 const CLASSES = {
-  "grb": { ja: "ガンマ線バースト（GRB）", domain: "sky", art: "grb",
+  "grb": { ja: "ガンマ線バースト（GRB）", en: "GRB", domain: "sky", art: "grb",
     text: "数十億光年かなたで起きる、宇宙で最も明るい爆発です。数秒以上続く「長いGRB」は大質量の星が一生の最後に崩れてブラックホールになるとき、2秒未満の「短いGRB」は中性子星どうしの合体で起きると考えられています。光速近くまで加速されたジェットがたまたま地球の方を向いていると、ガンマ線として観測されます。" },
-  "generic sgr": { ja: "軟ガンマ線リピーター（SGR）", domain: "sky", art: "grb",
+  "generic sgr": { ja: "軟ガンマ線リピーター（SGR）", en: "SGR", domain: "sky", art: "grb",
     text: "マグネターと呼ばれる、地球の千兆倍もの強い磁場をもつ中性子星が、ガンマ線の閃光をくり返し放つ現象です。" },
-  "sgr 1806-20": { ja: "SGR 1806-20", domain: "sky", art: "grb",
+  "sgr 1806-20": { ja: "SGR 1806-20", en: "SGR 1806-20", domain: "sky", art: "grb",
     text: "いて座の方向、約5万光年先にあるマグネターです。2004年には、地球の大気にまで影響した巨大な爆発を起こしました。" },
-  "generic transient": { ja: "突発天体", domain: "sky", art: "grb",
+  "generic transient": { ja: "突発天体", en: "TRANSIENT", domain: "sky", art: "grb",
     text: "宇宙で突然明るくなった天体ですが、自動判定では種類を特定できなかったものです。" },
-  "cyg x-1": { ja: "はくちょう座X-1", domain: "sky", art: "grb",
+  "cyg x-1": { ja: "はくちょう座X-1", en: "CYG X-1", domain: "sky", art: "grb",
     text: "ブラックホールと巨大な星がペアになったX線連星です。ブラックホールの存在が初めて有力視された天体として知られています。" },
-  "sfl": { ja: "太陽フレア", domain: "sun", art: "sun",
+  "sfl": { ja: "太陽フレア", en: "SOLAR FLARE", domain: "sun", art: "sun",
     text: "太陽表面で磁場のエネルギーが一気に解放される爆発です。大きなものは、地球の通信やGPSに影響することがあります。" },
-  "solar flare": { ja: "太陽フレア", domain: "sun", art: "sun",
+  "solar flare": { ja: "太陽フレア", en: "SOLAR FLARE", domain: "sun", art: "sun",
     text: "太陽表面で磁場のエネルギーが一気に解放される爆発です。大きなものは、地球の通信やGPSに影響することがあります。" },
-  "tgf": { ja: "地球ガンマ線フラッシュ（TGF）", domain: "earth", art: "tgf",
+  "tgf": { ja: "地球ガンマ線フラッシュ（TGF）", en: "TGF", domain: "earth", art: "tgf",
     text: "雷雲の中の強い電場で電子が光速近くまで加速され、1ミリ秒ほどの一瞬だけガンマ線を放つ現象です。宇宙から来たものではなく、地球の雷が出しています。熱帯の雷の多い地域の上空でよく検出されます。" },
-  "local particles": { ja: "衛星周辺の荷電粒子", domain: "earth", art: "particles",
+  "local particles": { ja: "衛星周辺の荷電粒子", en: "PARTICLES", domain: "earth", art: "particles",
     text: "天体ではなく、衛星のまわりの放射線帯などにある電子や陽子が検出器に当たった反応です。特に南大西洋の上空（南大西洋異常帯）は放射線が強く、こうした反応が起きやすい場所です。" },
-  "distant particles": { ja: "遠方の荷電粒子", domain: "earth", art: "particles",
+  "distant particles": { ja: "遠方の荷電粒子", en: "PARTICLES", domain: "earth", art: "particles",
     text: "地球の周辺にある荷電粒子による反応で、天体からの信号ではありません。" },
-  "below horizon": { ja: "地平線の下", domain: "earth", art: "particles",
+  "below horizon": { ja: "地平線の下", en: "BELOW HORIZON", domain: "earth", art: "particles",
     text: "計算された発生源の方向が、衛星から見て地球の陰にあたります。地球の陰からはガンマ線が届かないので、天体ではなく地球や衛星周辺に原因があると考えられます。" },
-  "icecube": { ja: "高エネルギーニュートリノ", domain: "sky", art: "neutrino",
+  "icecube": { ja: "高エネルギーニュートリノ", en: "NEUTRINO", domain: "sky", art: "neutrino",
     text: "ニュートリノは、ほとんど何にもぶつからずに宇宙を飛んでくる素粒子です。南極のIceCubeは、氷の中に並べた5千個以上のセンサーで、ニュートリノがまれに氷とぶつかって出す光を捉えます。遠くの活動銀河やブラックホールの周辺など、宇宙の加速器から来た可能性があります。「Gold」は天体由来の可能性が比較的高いもの、「Bronze」はそれより低いものです。" },
 };
 
-// 有名な天体の目印 [名前, 赤経, 赤緯, 説明]
-const FAMOUS = [
-  ["アンドロメダ銀河 (M31)", 10.685, 41.269, "約250万光年先の、銀河系のお隣の大きな渦巻銀河"],
-  ["さんかく座銀河 (M33)", 23.462, 30.660, "約270万光年先の渦巻銀河"],
-  ["大マゼラン雲", 80.894, -69.756, "約16万光年先の、銀河系の伴銀河"],
-  ["小マゼラン雲", 13.187, -72.829, "約20万光年先の、銀河系の伴銀河"],
-  ["銀河系の中心 (いて座A*)", 266.417, -29.008, "太陽の約400万倍の質量をもつブラックホール"],
-  ["M87", 187.706, 12.391, "おとめ座銀河団の中心の巨大楕円銀河。ブラックホールの影が初めて撮影された"],
-  ["子持ち銀河 (M51)", 202.470, 47.195, "約2300万光年先の、伴銀河を連れた渦巻銀河"],
-  ["M81", 148.888, 69.065, "約1200万光年先の渦巻銀河"],
-  ["ソンブレロ銀河 (M104)", 189.998, -11.623, "約3000万光年先の、帽子のような形の銀河"],
-  ["ケンタウルス座A", 201.365, -43.019, "強い電波を出す、約1200万光年先の活動銀河"],
-  ["かみのけ座銀河団", 194.953, 27.981, "約3億光年先の、千個以上の銀河の集まり"],
-  ["オリオン大星雲 (M42)", 83.822, -5.391, "約1300光年先の、星が生まれている場所"],
-  ["かに星雲 (M1)", 83.633, 22.015, "1054年の超新星の残骸。中心にパルサー"],
-  ["すばる (M45)", 56.750, 24.117, "約440光年先の散開星団"],
-  ["ヘルクレス座球状星団 (M13)", 250.423, 36.461, "数十万個の星が集まった球状星団"],
-  ["オメガ星団", 201.697, -47.480, "銀河系最大の球状星団"],
-  ["はくちょう座X-1", 299.590, 35.202, "ブラックホールを含むX線連星"],
-  ["シリウス", 101.287, -16.716, "夜空で最も明るい恒星"],
-  ["ベテルギウス", 88.793, 7.407, "オリオン座の赤い超巨星"],
-];
-
-// ===================================================================== イラスト
 const ART = {
   grb: `<svg viewBox="0 0 100 100"><defs><radialGradient id="g1"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff6b3d" stop-opacity="0"/></radialGradient></defs>
     <circle cx="50" cy="50" r="34" fill="url(#g1)"/><polygon points="50,50 40,2 60,2" fill="#9fd3ff" opacity=".85"/><polygon points="50,50 40,98 60,98" fill="#9fd3ff" opacity=".85"/>
@@ -193,25 +186,40 @@ const ART = {
   sun: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="28" fill="#ffb347"/><path d="M70 30 q18-14 20 6 q-6 6-14 2" fill="none" stroke="#ff6b3d" stroke-width="5"/></svg>`,
 };
 
-// ===================================================================== サンプル
 const SAMPLES = [
+  { label: "高エネルギーニュートリノ（IceCube Gold）— 2026/12/23 の実際の通知",
+    q: { mission: "IceCube", stage: "notice", notice_type: "ICECUBE Astrotrack Gold", trigger_num: 14408804,
+         time_utc: "2026-12-23T06:45:32+00:00", ra: 225.31, dec: -22.91, error_deg: 0.19583, domain: "sky",
+         energy_tev: 33045, signalness: 0.43954, far_per_year: 0.1472, revision: 1 } },
+  { label: "ガンマ線バースト（GRB）・極付近 — 表示確認用の架空のデータ",
+    q: { mission: "Fermi GBM", stage: "gnd", trigger_num: 0, time_utc: "2026-12-26T11:49:38+00:00",
+         ra: 90, dec: -84, error_deg: 5, domain: "sky", most_likely: "GRB", most_likely_prob: 92, signif: 8.5 } },
+  { label: "ガンマ線バースト（GRB）— 表示確認用の架空のデータ",
+    q: { mission: "Fermi GBM", stage: "gnd", trigger_num: 0, time_utc: "2026-12-26T11:49:38+00:00",
+         ra: 83.63, dec: 22.01, error_deg: 6.2, domain: "sky", most_likely: "GRB", most_likely_prob: 92, signif: 8.5 } },
   { label: "地球ガンマ線フラッシュ（TGF）— 2026/12/06 の実際の通知",
     q: { mission: "Fermi GBM", stage: "flt", trigger_num: 818250583, time_utc: "2026-12-06T11:49:38.260000+00:00",
          ra: 26.683, dec: -35.5, error_deg: 32.35, domain: "earth", most_likely: "TGF", most_likely_prob: 100,
          sc_lat: -6.55, sc_lon: 28.12, signif: 3.0,
          lc_url: "http://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn261206493/quicklook/glg_lc_medres34_bn261206493.gif" } },
-  { label: "高エネルギーニュートリノ（IceCube Gold）— 2026/12/23 の実際の通知",
-    q: { mission: "IceCube", stage: "notice", notice_type: "ICECUBE Astrotrack Gold", trigger_num: 14408804,
-         time_utc: "2026-12-23T06:45:32+00:00", ra: 225.31, dec: -22.91, error_deg: 0.19583, domain: "sky",
-         energy_tev: 33045, signalness: 0.43954, far_per_year: 0.1472, revision: 1 } },
-  { label: "ガンマ線バースト（GRB）— 表示確認用の架空のデータ",
-    q: { mission: "Fermi GBM", stage: "gnd", trigger_num: 0, time_utc: "2026-12-26T11:49:38+00:00",
-         ra: 83.63, dec: 22.01, error_deg: 6.2, domain: "sky", most_likely: "GRB", most_likely_prob: 92, signif: 8.5 } },
 ];
 
-// ===================================================================== URL の値を読む
+const CON_NAMES=["ANDROMEDA", "ANTLIA", "APUS", "AQUILA", "AQUARIUS", "ARA", "ARIES", "AURIGA", "BOÖTES", "CANIS MAJOR", "CANIS MINOR", "CANES VENATICI", "CAELUM", "CAMELOPARDALIS", "CAPRICORNUS", "CARINA", "CASSIOPEIA", "CENTAURUS", "CEPHEUS", "CETUS", "CHAMALEON", "CIRCINUS", "CANCER", "COLUMBA", "COMA BERENICES", "CORONA AUSTRALIS", "CORONA BOREALIS", "CRATER", "CRUX", "CORVUS", "CYGNUS", "DELPHINUS", "DORADO", "DRACO", "EQUULEUS", "ERIDANUS", "FORNAX", "GEMINI", "GRUS", "HERCULES", "HOROLOGIUM", "HYDRA", "HYDRUS", "INDUS", "LEO MINOR", "LACERTA", "LEO", "LEPUS", "LIBRA", "LUPUS", "LYNX", "LYRA", "MENSA", "MICROSCOPIUM", "MONOCEROS", "MUSCA", "NORMA", "OCTANS", "OPHIUCUS", "ORION", "PAVO", "PEGASUS", "PERSEUS", "PHOENIX", "PICTOR", "PISCES AUSTRINUS", "PISCES", "PUPPIS", "PYXIS", "RETICULUM", "SCULPTOR", "SCORPIUS", "SCUTUM", "SERPENS", "SEXTANS", "SAGITTA", "SAGITTARIUS", "TAURUS", "TELESCOPIUM", "TRIANGULUM AUSTRALE", "TRIANGULUM", "TUCANA", "URSA MAJOR", "URSA MINOR", "VELA", "VIRGO", "VOLANS", "VULPECULA"];
+const CON_B="0,24,88,83;8,14.5,86.5,83;21,23,86.1667,83;18,21,86,83;0,8,85,18;9.1667,10.6667,82,13;0,5,80,18;10.6667,14.5,80,13;17.5,18,80,83;20.1667,21,80,33;0,3.5083,77,18;11.5,13.5833,77,13;16.5333,17.5,75,83;20.1667,20.6667,75,18;7.9667,9.1667,73.5,13;9.1667,11.3333,73.5,33;13,16.5333,70,83;3.1,3.4167,68,16;20.4167,20.6667,67,33;11.3333,12,66.5,33;0,0.3333,66,18;14,15.6667,66,83;23.5833,24,66,18;12,13.5,64,33;13.5,14.4167,63,33;23.1667,23.5833,63,18;6.1,7,62,13;20,20.4167,61.5,33;20.5367,20.6,60.9167,18;7,7.9667,60,13;7.9667,8.4167,60,82;19.7667,20,59.5,33;20,20.5367,59.5,18;22.8667,23.1667,59.0833,18;0,2.4333,58.5,16;19.4167,19.7667,58,33;1.7,1.9083,57.5,16;2.4333,3.1,57,16;3.1,3.1667,57,13;22.3167,22.8667,56.25,18;5,6.1,56,13;14.0333,14.4167,55.5,82;14.4167,19.4167,55.5,33;3.1667,3.3333,55,13;22.1333,22.3167,55,18;20.6,21.9667,54.8333,18;0,1.7,54,16;6.1,6.5,54,50;12.0833,13.5,53,82;15.25,15.75,53,33;21.9667,22.1333,52.75,18;3.3333,5,52.5,13;22.8667,23.3333,52.5,16;15.75,17,51.5,33;2.0417,2.5167,50.5,62;17,18.2333,50.5,33;0,1.3667,50,16;1.3667,1.6667,50,62;6.5,6.8,50,50;23.3333,24,50,16;13.5,14.0333,48.5,82;0,1.1167,48,16;23.5833,24,48,16;18.175,18.2333,47.5,39;18.2333,19.0833,47.5,33;19.0833,19.1667,47.5,30;1.6667,2.0417,47,62;8.4167,9.1667,47,82;0.1667,0.8667,46,16;12,12.0833,45,82;6.8,7.3667,44.5,50;21.9083,21.9667,44,30;21.875,21.9083,43.75,30;19.1667,19.4,43.5,30;9.1667,10.1667,42,82;10.1667,10.7833,40,82;15.4333,15.75,40,8;15.75,16.3333,40,39;9.25,9.5833,39.75,50;0,2.5167,36.75,0;2.5167,2.5667,36.75,62;19.3583,19.4,36.5,51;4.5,4.6917,36,62;21.7333,21.875,36,30;21.875,22,36,45;6.5333,7.3667,35.5,7;7.3667,7.75,35.5,50;0,2,35,0;22,22.8167,35,45;22.8167,22.8667,34.5,45;22.8667,23.5,34.5,0;2.5667,2.7167,34,62;10.7833,11,34,82;12,12.3333,34,11;7.75,9.25,33.5,50;9.25,9.8833,33.5,44;0.7167,1.4083,33,0;15.1833,15.4333,33,8;23.5,23.75,32.0833,0;12.3333,13.25,32,11;23.75,24,31.3333,0;13.9583,14.0333,30.75,11;2.4167,2.7167,30.6667,80;2.7167,4.5,30.6667,62;4.5,4.75,30,7;18.175,19.3583,30,51;11,12,29,82;19.6667,20.9167,29,30;4.75,5.8833,28.5,7;9.8833,10.5,28.5,44;13.25,13.9583,28.5,11;0,0.0667,28,0;1.4083,1.6667,28,80;5.8833,6.5333,28,7;7.8833,8,28,37;20.9167,21.7333,28,30;19.2583,19.6667,27.5,30;1.9167,2.4167,27.25,80;16.1667,16.3333,27,26;15.0833,15.1833,26,8;15.1833,16.1667,26,26;18.3667,18.8667,26,51;10.75,11,25.5,44;18.8667,19.2583,25.5,51;1.6667,1.9167,25,80;0.7167,0.85,23.75,66;10.5,10.75,23.5,44;21.25,21.4167,23.5,87;5.7,5.8833,22.8333,77;0.0667,0.1417,22,0;15.9167,16.0333,22,73;5.8833,6.2167,21.5,37;19.8333,20.25,21.25,87;18.8667,19.25,21.0833,87;0.1417,0.85,21,0;20.25,20.5667,20.5,87;7.8083,7.8833,20,37;20.5667,21.25,19.5,87;19.25,19.8333,19.1667,87;3.2833,3.3667,19,6;18.8667,19,18.5,75;5.7,5.7667,18,59;6.2167,6.3083,17.5,37;19,19.8333,16.1667,75;4.9667,5.3333,16,77;15.9167,16.0833,16,39;19.8333,20.25,15.75,75;4.6167,4.9667,15.5,77;5.3333,5.6,15.5,77;12.8333,13.5,15,24;17.25,18.25,14.3333,39;11.8667,12.8333,14,24;7.5,7.8083,13.5,37;16.75,17.25,12.8333,39;0,0.1417,12.5,61;5.6,5.7667,12.5,77;7,7.5,12.5,37;21.1167,21.3333,12.5,61;6.3083,6.9333,12,37;18.25,18.8667,12,39;20.875,21.05,11.8333,31;21.05,21.1167,11.8333,61;11.5167,11.8667,11,46;6.2417,6.3083,10,59;6.9333,7,10,37;7.8083,7.925,10,22;23.8333,24,10,61;1.6667,3.2833,9.9167,6;20.1417,20.3,8.5,31;13.5,15.0833,8,8;22.75,23.8333,7.5,61;7.925,9.25,7,22;9.25,10.75,7,46;18.25,18.6622,6.25,58;18.6622,18.8667,6.25,3;20.8333,20.875,6,31;7,7.0167,5.5,10;18.25,18.425,4.5,73;16.0833,16.75,4,39;18.25,18.425,3,58;21.4667,21.6667,2.75,61;0,2,2,66;18.5833,18.8667,2,73;20.3,20.8333,2,31;20.8333,21.3333,2,34;21.3333,21.4667,2,61;22,22.75,2,61;21.6667,22,1.75,61;7.0167,7.2,1.5,10;3.5833,4.6167,0,77;4.6167,4.6667,0,59;7.2,8.0833,0,10;14.6667,15.0833,0,85;17.8333,18.25,0,58;2.65,3.2833,-1.75,19;3.2833,3.5833,-1.75,77;15.0833,16.2667,-3.25,73;4.6667,5.0833,-4,59;5.8333,6.2417,-4,59;17.8333,17.9667,-4,73;18.25,18.5833,-4,73;18.5833,18.8667,-4,3;22.75,23.8333,-4,66;10.75,11.5167,-6,46;11.5167,11.8333,-6,85;0,0.3333,-7,66;23.8333,24,-7,66;14.25,14.6667,-8,85;15.9167,16.2667,-8,58;20,20.5333,-9,3;21.3333,21.8667,-9,4;17.1667,17.9667,-10,58;5.8333,8.0833,-11,54;4.9167,5.0833,-11,35;5.0833,5.8333,-11,59;8.0833,8.3667,-11,41;9.5833,10.75,-11,74;11.8333,12.8333,-11,85;17.5833,17.6667,-11.6667,58;18.8667,20,-12.0333,3;4.8333,4.9167,-14.5,35;20.5333,21.3333,-15,4;17.1667,18.25,-16,73;18.25,18.8667,-16,72;8.3667,8.5833,-17,41;16.2667,16.375,-18.25,58;8.5833,9.0833,-19,41;10.75,10.8333,-19,27;16.2667,16.375,-19.25,71;15.6667,15.9167,-20,48;12.5833,12.8333,-22,29;12.8333,14.25,-22,85;9.0833,9.75,-24,41;1.6667,2.65,-24.3833,19;2.65,3.75,-24.3833,35;10.8333,11.8333,-24.5,27;11.8333,12.5833,-24.5,29;14.25,14.9167,-24.5,48;16.2667,16.75,-24.5833,58;0,1.6667,-25.5,19;21.3333,21.8667,-25.5,14;21.8667,23.8333,-25.5,4;23.8333,24,-25.5,19;9.75,10.25,-26.5,41;4.7,4.8333,-27.25,35;4.8333,6.1167,-27.25,47;20,21.3333,-28,14;10.25,10.5833,-29.1667,41;12.5833,14.9167,-29.5,41;14.9167,15.6667,-29.5,48;15.6667,16,-29.5,71;4.5833,4.7,-30,35;16.75,17.6,-30,58;17.6,17.8333,-30,76;10.5833,10.8333,-31.1667,41;6.1167,7.3667,-33,9;12.25,12.5833,-33,41;10.8333,12.25,-35,41;3.5,3.75,-36,36;8.3667,9.3667,-36.75,68;4.2667,4.5833,-37,35;17.8333,19.1667,-37,76;21.3333,23,-37,65;23,23.3333,-37,70;3,3.5,-39.5833,36;9.3667,11,-39.75,1;0,1.6667,-40,70;1.6667,3,-40,36;3.8667,4.2667,-40,35;23.3333,24,-40,70;14.1667,14.9167,-42,17;15.6667,16,-42,49;16,16.4208,-42,71;4.8333,5,-43,12;5,6.5833,-43,23;8,8.3667,-43,67;3.4167,3.8667,-44,35;16.4208,17.8333,-45.5,71;17.8333,19.1667,-45.5,25;19.1667,20.3333,-45.5,76;20.3333,21.3333,-45.5,53;3,3.4167,-46,35;4.5,4.8333,-46.5,12;15.3333,15.6667,-48,49;0,2.3333,-48.1667,63;2.6667,3,-49,35;4.0833,4.2667,-49,40;4.2667,4.5,-49,12;21.3333,22,-50,38;6,8,-50.75,67;8,8.1667,-50.75,84;2.4167,2.6667,-51,35;3.8333,4.0833,-51,40;0,1.8333,-51.5,63;6,6.1667,-52.5,15;8.1667,8.45,-53,84;3.5,3.8333,-53.1667,40;3.8333,4,-53.1667,32;0,1.5833,-53.5,63;2.1667,2.4167,-54,35;4.5,5,-54,64;15.05,15.3333,-54,49;8.45,8.8333,-54.5,84;6.1667,6.5,-55,15;11.8333,12.8333,-55,17;14.1667,15.05,-55,49;15.05,15.3333,-55,56;4,4.3333,-56.5,32;8.8333,11,-56.5,84;11,11.25,-56.5,17;17.5,18,-57,5;18,20.3333,-57,78;22,23.3333,-57,38;3.2,3.5,-57.5,40;5,5.5,-57.5,64;6.5,6.8333,-58,15;0,1.3333,-58.5,63;1.3333,2.1667,-58.5,35;23.3333,24,-58.5,63;4.3333,4.5833,-59,32;15.3333,16.4208,-60,56;20.3333,21.3333,-60,43;5.5,6,-61,64;15.1667,15.3333,-61,21;16.4208,16.5833,-61,5;14.9167,15.1667,-63.5833,21;16.5833,16.75,-63.5833,5;6,6.8333,-64,64;6.8333,9.0333,-64,15;11.25,11.8333,-64,17;11.8333,12.8333,-64,28;12.8333,14.5333,-64,17;13.5,13.6667,-65,21;16.75,16.8333,-65,5;2.1667,3.2,-67.5,40;3.2,4.5833,-67.5,69;14.75,14.9167,-67.5,21;16.8333,17.5,-67.5,5;17.5,18,-67.5,60;22,23.3333,-67.5,81;4.5833,6.5833,-70,32;13.6667,14.75,-70,21;14.75,17,-70,79;0,1.3333,-75,81;3.5,4.5833,-75,42;6.5833,9.0333,-75,86;9.0333,11.25,-75,15;11.25,13.6667,-75,55;18,21.3333,-75,60;21.3333,23.3333,-75,43;23.3333,24,-75,81;0.75,1.3333,-76,81;0,3.5,-82.5,42;7.6667,13.6667,-82.5,20;13.6667,18,-82.5,2;3.5,7.6667,-85,52;0,24,-90,57";
+
+
+// ===================================================================== 共通
+const D = Math.PI / 180;
+const el = (id) => document.getElementById(id);
+const show = (id) => el(id).classList.remove("hidden");
+const pad = (n) => String(n).padStart(2, "0");
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const STAGE = { alert: "第一報（位置なし）", flt: "速報位置（衛星上で計算）", gnd: "地上解析の位置", fin: "最終位置", notice: "通知", test: "テスト通知" };
+const STAGE_EN = { alert: "ALERT", flt: "FLT POS", gnd: "GND POS", fin: "FIN POS", notice: "NOTICE", test: "TEST" };
 const NUM_KEYS = ["trigger_num", "ra", "dec", "error_deg", "most_likely_prob", "second_likely_prob", "sc_lat", "sc_lon",
                   "signif", "energy_tev", "signalness", "far_per_year", "revision", "sun_dist", "moon_dist"];
+const num = (v) => v != null && v !== "" && !isNaN(v);
+
 function readEvent() {
   const p = new URLSearchParams(location.search);
   if (![...p.keys()].length) return null;
@@ -219,211 +227,500 @@ function readEvent() {
   for (const [k, v] of p) ev[k] = NUM_KEYS.includes(k) && v !== "" ? Number(v) : v;
   return ev;
 }
-
 function classInfo(ev) {
   if (ev.mission === "IceCube") {
-    const grade = /gold/i.test(ev.notice_type || "") ? " Gold" : /bronze/i.test(ev.notice_type || "") ? " Bronze" : "";
-    const c = CLASSES["icecube"];
-    return { ...c, ja: `${c.ja}（IceCube${grade}）` };
+    const grade = /gold/i.test(ev.notice_type || "") ? "Gold" : /bronze/i.test(ev.notice_type || "") ? "Bronze" : "";
+    return { ...CLASSES.icecube, ja: `${CLASSES.icecube.ja}（IceCube${grade ? " " + grade : ""}）`, grade };
   }
   const key = (ev.most_likely || "").toLowerCase();
   if (CLASSES[key]) return CLASSES[key];
-  if (!key && (ev.stage === "gnd" || ev.stage === "fin")) return CLASSES["grb"];
-  return { ja: ev.most_likely || "未判定", domain: ev.domain || "unknown", art: "grb",
+  if (!key && (ev.stage === "gnd" || ev.stage === "fin")) return CLASSES.grb;
+  return { ja: ev.most_likely || "未判定", en: (ev.most_likely || "UNKNOWN").toUpperCase(), domain: ev.domain || "unknown", art: "grb",
            text: "自動判定の結果が辞書にない現象です。詳しいデータを確認してください。" };
 }
-
-// ===================================================================== 計算
-const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
-function altAz(raDeg, decDeg, date, lat, lon) {
-  const jd = date.getTime() / 86400000 + 2440587.5;
-  const gmst = (280.46061837 + 360.98564736629 * (jd - 2451545)) % 360;
-  const ha = rad(((gmst + lon - raDeg) % 360 + 360) % 360);
-  const d = rad(decDeg), la = rad(lat);
-  const alt = Math.asin(Math.sin(d) * Math.sin(la) + Math.cos(d) * Math.cos(la) * Math.cos(ha));
-  const az = Math.atan2(-Math.sin(ha) * Math.cos(d),
-                        Math.cos(la) * Math.sin(d) - Math.sin(la) * Math.cos(d) * Math.cos(ha));
-  return { alt: deg(alt), az: (deg(az) + 360) % 360 };
+function altAz(ra, dec, date) {
+  const jd = date.getTime() / 86400000 + 2440587.5, gmst = (280.46061837 + 360.98564736629 * (jd - 2451545)) % 360;
+  const ha = ((((gmst + OBSERVER.lon - ra) % 360) + 360) % 360) * D, dd = dec * D, la = OBSERVER.lat * D;
+  const alt = Math.asin(Math.sin(dd) * Math.sin(la) + Math.cos(dd) * Math.cos(la) * Math.cos(ha));
+  const az = Math.atan2(-Math.sin(ha) * Math.cos(dd), Math.cos(la) * Math.sin(dd) - Math.sin(la) * Math.cos(dd) * Math.cos(ha));
+  return { alt: alt / D, az: (az / D + 360) % 360 };
 }
-const DIRS = ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東",
-              "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"];
-const dirName = az => DIRS[Math.round(az / 22.5) % 16];
-
+const fmtMD = (t, offH) => { const u = new Date(t.getTime() + offH * 3600000);
+  return `${pad(u.getUTCMonth() + 1)}/${pad(u.getUTCDate())} ${pad(u.getUTCHours())}:${pad(u.getUTCMinutes())}:${pad(u.getUTCSeconds())}`; };
 function fmtJst(iso) {
   if (!iso) return "不明";
-  const d = new Date(iso);
-  return d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
-                                     hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(iso).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
+                                                 hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
-function fmtErr(e) {
-  if (e == null || isNaN(e)) return "不明";
-  return e >= 1 ? `±${e.toFixed(1)}°` : `±${(e * 60).toFixed(1)}分角（±${e.toFixed(2)}°）`;
-}
-const STAGE = { alert: "第一報（位置なし）", flt: "速報位置（衛星上で計算）", gnd: "地上解析の位置",
-                fin: "最終位置", notice: "通知", test: "テスト通知" };
+const fmtErrJa = (e) => !num(e) ? "不明" : e >= 1 ? `±${e.toFixed(1)}°` : `±${(e * 60).toFixed(1)}分角（±${e.toFixed(2)}°）`;
+const fmtErrEn = (e) => !num(e) ? "--" : e >= 1 ? `±${e.toFixed(1)}°` : `±${(e * 60).toFixed(1)}′`;
+function hms(ra, dp = 0) { let s = ((ra / 15) % 24 + 24) % 24 * 3600; s = Math.round(s * 10 ** dp) / 10 ** dp;
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  return `${pad(h)}:${pad(m)}:${dp ? sec.toFixed(dp).padStart(3 + dp, "0") : pad(Math.round(sec))}`; }
+function dms(dec) { const sg = dec < 0 ? "-" : "+"; let s = Math.round(Math.abs(dec) * 3600);
+  return `${sg}${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; }
 
-// ===================================================================== 描画
-function show(id) { document.getElementById(id).classList.remove("hidden"); }
-function el(id) { return document.getElementById(id); }
-
-function renderHead(ev, ci) {
-  const dom = DOMAIN[ci.domain] || DOMAIN.unknown;
-  el("badge").textContent = dom.ja + "由来";
-  el("badge").style.background = dom.color;
-  el("title").textContent = ci.ja;
-  const parts = [`発生 ${fmtJst(ev.time_utc)}（日本時間）`, ev.mission || "",
-                 ev.mission === "IceCube" ? (ev.revision ? `更新情報 第${ev.revision}版` : "第一報")
-                                          : (STAGE[ev.stage] || ev.stage || "")];
-  el("sub").textContent = parts.filter(Boolean).join(" ・ ");
-  document.title = `${dom.ja}｜${ci.ja}`;
-}
-
-function renderExplain(ci) {
-  el("illust").innerHTML = ART[ci.art] || ART.grb;
-  el("explain").textContent = ci.text;
-  show("explaincard");
+// 星座（Roman 1987 の境界。J2000 → B1875 に歳差補正して判定）
+function constellation(ra, dec) {
+  if (!constellation.b) constellation.b = CON_B.split(";").map((r) => r.split(",").map(Number));
+  const T = (1875 - 2000) / 100;   // ユリウス世紀（概算で十分）
+  const z = (2306.2181 * T + 1.09468 * T * T + 0.018203 * T ** 3) / 3600 * D;
+  const zeta = (2306.2181 * T + 0.30188 * T * T + 0.017998 * T ** 3) / 3600 * D;
+  const th = (2004.3109 * T - 0.42665 * T * T - 0.041833 * T ** 3) / 3600 * D;
+  const a = ra * D, d = dec * D;
+  const A = Math.cos(d) * Math.sin(a + zeta);
+  const B = Math.cos(th) * Math.cos(d) * Math.cos(a + zeta) - Math.sin(th) * Math.sin(d);
+  const C = Math.sin(th) * Math.cos(d) * Math.cos(a + zeta) + Math.cos(th) * Math.sin(d);
+  const ra1 = (((Math.atan2(A, B) + z) / D) % 360 + 360) % 360 / 15, dec1 = Math.asin(Math.max(-1, Math.min(1, C))) / D;
+  for (const [lo, hi, dl, i] of constellation.b) if (dec1 >= dl && ra1 >= lo && ra1 < hi) return CON_NAMES[i];
+  return "";
 }
 
-function renderJapan(ev) {
-  const now = altAz(ev.ra, ev.dec, new Date(), OBSERVER.lat, OBSERVER.lon);
-  const lines = [];
-  const say = (label, r) => r.alt > 0
-    ? `${label}: <b class="big">${dirName(r.az)}の空、高度 ${r.alt.toFixed(0)}°</b>`
-    : `${label}: 地平線の下（${dirName(r.az)}の方向、${(-r.alt).toFixed(0)}°下）`;
-  if (ev.time_utc) lines.push(say("発生したとき", altAz(ev.ra, ev.dec, new Date(ev.time_utc), OBSERVER.lat, OBSERVER.lon)));
-  lines.push(say("今", now));
-  const maxAlt = 90 - Math.abs(OBSERVER.lat - ev.dec);
-  if (ev.dec < OBSERVER.lat - 90) lines.push("この方向は南の空の低すぎる位置にあり、日本からは一年中見えません。");
-  lines.push(`<span class="note">方角は${OBSERVER.name}から見た場合です。南中したときの最大の高度は約 ${maxAlt.toFixed(0)}° です。ガンマ線やニュートリノは目には見えません。</span>`);
-  el("japan").innerHTML = lines.join("<br>");
-  show("japancard");
+// 太陽・月・惑星の位置（JPLの近似軌道要素。誤差は1°以内）
+function ephem(date) {
+  const d = date.getTime() / 86400000 + 2440587.5 - 2451545.0, T = d / 36525, eps = (23.43929 - 0.0130042 * T) * D;
+  const toEq = (lon, lat) => { const x = Math.cos(lat) * Math.cos(lon), y = Math.cos(lat) * Math.sin(lon), z = Math.sin(lat);
+    const ye = y * Math.cos(eps) - z * Math.sin(eps), ze = y * Math.sin(eps) + z * Math.cos(eps);
+    return { ra: ((Math.atan2(ye, x) / D) + 360) % 360, dec: Math.asin(ze) / D }; };
+  const EL = {
+    Mercury: [0.38709927, 0.00000037, 0.20563593, 0.00001906, 7.00497902, -0.00594749, 252.25032350, 149472.67411175, 77.45779628, 0.16047689, 48.33076593, -0.12534081],
+    Venus: [0.72333566, 0.00000390, 0.00677672, -0.00004107, 3.39467605, -0.00078890, 181.97909950, 58517.81538729, 131.60246718, 0.00268329, 76.67984255, -0.27769418],
+    Earth: [1.00000261, 0.00000562, 0.01671123, -0.00004392, -0.00001531, -0.01294668, 100.46457166, 35999.37244981, 102.93768193, 0.32327364, 0, 0],
+    Mars: [1.52371034, 0.00001847, 0.09339410, 0.00007882, 1.84969142, -0.00813131, -4.55343205, 19140.30268499, -23.94362959, 0.44441088, 49.55953891, -0.29257343],
+    Jupiter: [5.20288700, -0.00011607, 0.04838624, -0.00013253, 1.30439695, -0.00183714, 34.39644051, 3034.74612775, 14.72847983, 0.21252668, 100.47390909, 0.20469106],
+    Saturn: [9.53667594, -0.00125060, 0.05386179, -0.00050991, 2.48599187, 0.00193609, 49.95424423, 1222.49362201, 92.59887831, -0.41897216, 113.66242448, -0.28867794],
+    Uranus: [19.18916464, -0.00196176, 0.04725744, -0.00004397, 0.77263783, -0.00242939, 313.23810451, 428.48202785, 170.95427630, 0.40805281, 74.01692503, 0.04240589],
+    Neptune: [30.06992276, 0.00026291, 0.00859048, 0.00005105, 1.77004347, 0.00035372, -55.12002969, 218.45945325, 44.96476227, -0.32241464, 131.78422574, -0.00508664],
+  };
+  const helio = (k) => { const e0 = EL[k];
+    const a = e0[0] + e0[1] * T, e = e0[2] + e0[3] * T, I = (e0[4] + e0[5] * T) * D, L = e0[6] + e0[7] * T, w = e0[8] + e0[9] * T, O = (e0[10] + e0[11] * T) * D;
+    const M = (((L - w) % 360 + 540) % 360 - 180) * D, om = w * D - O;
+    let E = M + e * Math.sin(M); for (let i = 0; i < 8; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+    const co = Math.cos(om), so = Math.sin(om), cO = Math.cos(O), sO = Math.sin(O), cI = Math.cos(I), sI = Math.sin(I);
+    return [(co * cO - so * sO * cI) * xp + (-so * cO - co * sO * cI) * yp, (co * sO + so * cO * cI) * xp + (-so * sO + co * cO * cI) * yp, (so * sI) * xp + (co * sI) * yp]; };
+  const earth = helio("Earth"), out = [];
+  const g = (357.529 + 0.98560028 * d) * D, q = 280.459 + 0.98564736 * d;
+  out.push({ key: "SUN", big: true, ...toEq((q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D, 0) });
+  const Lm = 218.316 + 13.176396 * d, Mm = (134.963 + 13.064993 * d) * D, F = (93.272 + 13.229350 * d) * D, Dm = (297.850 + 12.190749 * d) * D;
+  const lam = Lm + 6.289 * Math.sin(Mm) - 1.274 * Math.sin(Mm - 2 * Dm) + 0.658 * Math.sin(2 * Dm) - 0.186 * Math.sin(g);
+  out.push({ key: "MOON", big: true, ...toEq(lam * D, 5.128 * Math.sin(F) * D) });
+  [["Mercury", "MER"], ["Venus", "VEN"], ["Mars", "MAR"], ["Jupiter", "JUP"], ["Saturn", "SAT"], ["Uranus", "URA"], ["Neptune", "NEP"]].forEach(([k, s]) => {
+    const p = helio(k), x = p[0] - earth[0], y = p[1] - earth[1], z = p[2] - earth[2];
+    out.push({ key: s, big: false, ...toEq(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y))) });
+  });
+  return out;
 }
 
-let aladin = null;
-function renderSky(ev) {
-  show("skycard");
-  const err = ev.error_deg > 0 ? ev.error_deg : 1;
-  const fov0 = Math.min(180, Math.max(1, err * 3));
-  const survey = fov0 > 20 ? "P/Mellinger/color" : "P/DSS2/color";
-  if (typeof A === "undefined") {
-    el("aladin").innerHTML = '<p class="note" style="padding:16px">星空の表示に必要なデータを読み込めませんでした。通信状態を確認して、開き直してください。</p>';
-    return;
+// ===================================================================== 状態
+const S = { ev: null, ci: null, mode: "galaxy", cat: { s: [], g: [] }, bodies: ephem(new Date()), aladin: null, fov0: 10, survey: "" };
+try { const m = localStorage.getItem("gcnMode"); if (["galaxy", "star", "solar"].includes(m)) S.mode = m; } catch (e) {}
+
+// ===================================================================== ヘッダー（毎秒）
+function tick() {
+  const now = new Date();
+  el("nowUtc").textContent = `UTC ${fmtMD(now, 0)}`;
+  el("nowJst").textContent = `JST ${fmtMD(now, 9)}`;
+  if (S.ev && S.ev.time_utc) {
+    const es = Math.max(0, Math.floor((now - new Date(S.ev.time_utc)) / 1000));
+    el("elapsed").textContent = `T+ ${Math.floor(es / 86400)}d ${pad(Math.floor(es % 86400 / 3600))}:${pad(Math.floor(es % 3600 / 60))}:${pad(es % 60)}`;
   }
-  A.init.then(() => {
-    aladin = A.aladin("#aladin", {
-      survey, fov: fov0, target: `${ev.ra} ${ev.dec}`, projection: fov0 > 90 ? "AIT" : "SIN",
-      showCooGrid: true, showReticle: false, showGotoControl: false, showShareControl: false,
-      showProjectionControl: false, showFrame: false, showSimbadPointerControl: true,
+}
+
+function setMode(m) {
+  S.mode = m;
+  try { localStorage.setItem("gcnMode", m); } catch (e) {}
+  document.querySelectorAll("#modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
+  requestDraw();
+}
+
+// ===================================================================== 下の3枠（データ）
+function renderData(ev, ci) {
+  const rows = [], add = (k, v) => { if (v != null && v !== "") rows.push(`<div class="r"><span>${k}</span><span>${esc(v)}</span></div>`); };
+  let prob = null;
+  const hasPos = num(ev.ra) && num(ev.dec);
+  if (ev.mission === "IceCube") {
+    add("PHENOMENON", "NEUTRINO");
+    add("GRADE", (ci.grade || "--").toUpperCase());
+    add("ENERGY", num(ev.energy_tev) ? `${Math.round(ev.energy_tev).toLocaleString("en-US")} TeV` : "--");
+    if (num(ev.signalness)) prob = ev.signalness * 100;
+    var bottom = [["FAR", num(ev.far_per_year) ? `${(+ev.far_per_year).toFixed(2)}/yr` : "--"]];
+  } else {
+    add("PHENOMENON", ci.en || "--");
+    add("STAGE", STAGE_EN[ev.stage] || (ev.stage || "--").toUpperCase());
+    add("SIGNIF", num(ev.signif) ? `${ev.signif}σ` : "--");
+    if (num(ev.most_likely_prob)) prob = +ev.most_likely_prob;
+    var bottom = ci.domain === "earth"
+      ? [["SC LAT", num(ev.sc_lat) ? `${(+ev.sc_lat).toFixed(2)}°` : "--"], ["SC LON", num(ev.sc_lon) ? `${(+ev.sc_lon).toFixed(2)}°` : "--"]]
+      : [["ERROR", fmtErrEn(ev.error_deg)]];
+  }
+  if (prob != null) rows.push(`<div class="r" style="align-items:center"><span>PROB</span><span style="display:flex;align-items:center;gap:4px">
+    <span class="bar"><i style="width:${Math.max(0, Math.min(100, prob)) * 0.97}%"></i></span>${prob.toFixed(0)}%</span></div>`);
+  bottom.forEach(([k, v]) => add(k, v));
+  if (hasPos && ci.domain !== "earth") {
+    add("CONSTELLATION", constellation(ev.ra, ev.dec));
+    add("RA", hms(ev.ra, ev.error_deg < 0.5 ? 1 : 0));
+    add("DEC", dms(ev.dec));
+    rows.push(`<span id="horizon"></span>`);
+  }
+  el("data").innerHTML = rows.join("");
+}
+function updateHorizon() {
+  const h = el("horizon"); if (!h || !S.ev) return;
+  const t = altAz(S.ev.ra, S.ev.dec, new Date()), DIR = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  h.textContent = t.alt > 0 ? `ABOVE HORIZON ${DIR[Math.round(t.az / 45) % 8]} EL+${t.alt.toFixed(0)}°` : "BELOW HORIZON / TOKYO";
+}
+
+// ===================================================================== 星空のHUD
+let drawPending = false;
+function requestDraw() { if (!drawPending) { drawPending = true; requestAnimationFrame(() => { drawPending = false; draw(); }); } }
+
+const NICE_RA = [0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200];      // 時間の秒
+const NICE_DEC = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200, 18000, 36000]; // 角度の秒
+const pick = (list, want) => list.find((v) => v >= want) || list[list.length - 1];
+const lower = (list, v) => list[Math.max(0, list.indexOf(v) - 1)];
+const fmtRaLab = (s, step) => { s = ((Math.round(s) % 86400) + 86400) % 86400; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return step >= 3600 ? `${h}h` : step >= 60 ? `${h}h${pad(m)}m` : `${pad(m)}m${pad(x)}s`; };
+const fmtDecLab = (as, step) => { const sg = as < 0 ? "-" : "+", a = Math.abs(Math.round(as)), dg = Math.floor(a / 3600), m = Math.floor(a % 3600 / 60), x = a % 60;
+  return step >= 3600 ? `${sg}${dg}°` : step >= 60 ? `${sg}${dg}°${pad(m)}′` : `${sg}${dg}°${pad(m)}′${pad(x)}″`; };
+
+function draw() {
+  const A_ = S.aladin; if (!A_) return;
+  const box = el("sky"), W = box.clientWidth, H = box.clientHeight;
+  const [ra0, dec0] = A_.getRaDec(), fovs = A_.getFov(), fovX = fovs[0], fovY = fovs[1] || fovX * H / W;
+  const diag = Math.min(180, Math.hypot(fovX, fovY));
+  const polar = Math.abs(dec0) > POLAR_DEC, sgn = dec0 >= 0 ? 1 : -1;
+  const a0 = ra0 * D, d0 = dec0 * D, sd0 = Math.sin(d0), cd0 = Math.cos(d0);
+  const sep = (ra, dec) => { const dd = dec * D, da = (ra - ra0) * D;
+    return Math.acos(Math.max(-1, Math.min(1, sd0 * Math.sin(dd) + cd0 * Math.cos(dd) * Math.cos(da)))) / D; };
+  const dirOf = (ra, dec) => { const da = (ra - ra0) * D, dd = dec * D;
+    const pa = Math.atan2(Math.sin(da), cd0 * Math.tan(dd) - sd0 * Math.cos(da)); return { ux: -Math.sin(pa), uy: -Math.cos(pa) }; };
+  const lim = Math.min(89, diag * 0.75 + 1);
+  const P = (ra, dec) => { if (sep(ra, dec) > lim) return null; const p = A_.world2pix(ra, dec);
+    return p && isFinite(p[0]) && isFinite(p[1]) ? p : null; };
+  const inView = (p, m, top = 0) => p && p[0] > m && p[0] < W - m && p[1] > top + m && p[1] < H - m;
+  const dot = (x, y, r) => `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+  const line = (pts) => { let s = "", pen = false; pts.forEach((p) => { if (!p) { pen = false; return; } s += `${pen ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`; pen = true; }); return s; };
+  const CX = W / 2, CY = H / 2, TOP = polar ? 32 : 60;
+  let svg = "", grid = "", tape = "", dtape = "", ladder = "";
+  const labels = [], occupied = [];
+  const lab = (cls, text, x, y, style = "") => labels.push({ cls, text, x, y, style });
+
+  const ev = S.ev, err = num(ev.error_deg) && ev.error_deg > 0 ? +ev.error_deg : 0;
+  const tp = P(ev.ra, ev.dec);
+
+  // ---- 座標線（本当の座標、灰色）
+  const raStepS = polar ? Math.max(pick(NICE_RA, fovX / 5 / Math.max(0.05, cd0) * 240), 900) : pick(NICE_RA, fovX / 5 / Math.max(0.05, cd0) * 240);
+  const decStepS = pick(NICE_DEC, fovY / 6 * 3600);
+  const raStep = raStepS / 240, decStep = decStepS / 3600;
+  const poleIn = sep(0, sgn * 90) < diag / 2 + 1;
+  const decLo = Math.max(-90, dec0 - diag / 2 - decStep), decHi = Math.min(90, dec0 + diag / 2 + decStep);
+  const decMaxAbs = Math.min(89.9, Math.abs(dec0) + diag / 2);
+  const raHalf = poleIn ? 180 : Math.min(180, diag / 2 / Math.cos(decMaxAbs * D) + raStep);
+  const raList = [], decList = [];
+  for (let r = Math.ceil((ra0 - raHalf) / raStep) * raStep; r <= ra0 + raHalf + 1e-9 && raList.length < 400; r += raStep) raList.push(r);
+  for (let dd = Math.ceil(decLo / decStep) * decStep; dd <= decHi + 1e-9 && decList.length < 400; dd += decStep) if (Math.abs(dd) < 90 - 1e-9) decList.push(dd);
+  raList.forEach((r) => { const pts = []; for (let i = 0; i <= 80; i++) pts.push(P(r, decLo + (decHi - decLo) * i / 80)); grid += line(pts); });
+  decList.forEach((dd) => { const pts = []; const lo = ra0 - raHalf, hi = ra0 + raHalf; for (let i = 0; i <= 120; i++) pts.push(P(lo + (hi - lo) * i / 120, dd)); grid += line(pts); });
+  svg += `<path d="${grid}" stroke="#8a96a8" stroke-width="0.9" fill="none" opacity="0.45" style="filter:none"/>`;
+
+  if (!polar) {
+    // ---- 上の赤経テープ・左の赤緯ラダー・右の赤緯テープ
+    const minor = lower(NICE_RA, raStepS) / 240; let lastX = -99;
+    for (let r = Math.ceil((ra0 - fovX / cd0) / minor) * minor; r <= ra0 + fovX / cd0; r += minor) {
+      const p = P(r, dec0); if (!p || p[0] < 22 || p[0] > W - 22) continue;
+      const major = Math.abs(r / raStep - Math.round(r / raStep)) < 1e-6; tape += `M${p[0].toFixed(1)} 40V${major ? 29 : 35}`;
+      if (major && Math.abs(p[0] - CX) > 58 && Math.abs(p[0] - lastX) > 46) { lab("lg", fmtRaLab(r * 240, raStepS), p[0] - 20, 7, "width:40px;text-align:center"); lastX = p[0]; }
+    }
+    const dminor = lower(NICE_DEC, decStepS) / 3600;
+    for (let dd = Math.ceil(decLo / dminor) * dminor; dd <= decHi; dd += dminor) {
+      const p = P(ra0, dd); if (!p || p[1] < 64 || p[1] > H - 20) continue;
+      const major = Math.abs(dd / decStep - Math.round(dd / decStep)) < 1e-6; dtape += `M${W - 10} ${p[1].toFixed(1)}H${W - (major ? 22 : 16)}`;
+    }
+    const L1 = W * 0.265, L2 = W * 0.42, R1 = W * 0.578, R2 = W * 0.735;
+    decList.forEach((dd) => {
+      const p = P(ra0, dd); if (!p || p[1] < 70 || p[1] > H - 25 || Math.abs(p[1] - CY) < 30) return;
+      const hook = p[1] < CY ? 5 : -5, y = p[1].toFixed(1);
+      ladder += `M${L1} ${y}H${L2}V${(p[1] + hook).toFixed(1)}M${R1} ${y}H${R2}V${(p[1] + hook).toFixed(1)}`;
+      lab("lg", fmtDecLab(dd * 3600, decStepS), 8, p[1] - 8); occupied.push({ x: 8, y: p[1] - 8 });
     });
-    // 誤差の範囲（円）
-    try {
-      const ov = A.graphicOverlay({ color: "#ff5a5a", lineWidth: 2 });
-      aladin.addOverlay(ov);
-      ov.add(A.circle(ev.ra, ev.dec, err));
-    } catch (e) { console.warn("円を描けません", e); }
-    // 通知の位置
-    const here = A.catalog({ name: "通知の位置", shape: "cross", color: "#ff5a5a", sourceSize: 22, onClick: "showPopup" });
-    aladin.addCatalog(here);
-    here.addSources([A.source(ev.ra, ev.dec, { 名前: "通知の位置", 誤差: fmtErr(ev.error_deg) })]);
-    // 有名な天体
-    const fam = A.catalog({ name: "有名な天体", shape: "circle", color: "#ffd166", sourceSize: 10,
-                            labelColumn: "名前", labelColor: "#ffd166", labelFont: "12px sans-serif",
-                            displayLabel: true, onClick: "showPopup" });
-    aladin.addCatalog(fam);
-    fam.addSources(FAMOUS.map(([n, ra, dec, t]) => A.source(ra, dec, { 名前: n, 説明: t })));
+    svg += `<path d="${tape}" stroke="#7CFF8A" stroke-width="1.2" fill="none"/><line x1="20" y1="40" x2="${W - 20}" y2="40" stroke="#7CFF8A" stroke-width="1.2"/>
+      <rect x="${CX - 40}" y="4" width="80" height="20" fill="#020305" stroke="#7CFF8A" stroke-width="1.2"/>
+      <text x="${CX}" y="18.5" font-size="11" text-anchor="middle">RA ${hms(ra0)}</text>
+      <path d="M${CX - 6} 26 L${CX} 34 L${CX + 6} 26" stroke="#7CFF8A" stroke-width="1.4" fill="none"/>
+      <path d="${ladder}" stroke="#7CFF8A" stroke-width="1.2" fill="none"/><path d="${dtape}" stroke="#7CFF8A" stroke-width="1.2" fill="none"/>
+      <rect x="${W - 96}" y="${CY - 10}" width="88" height="20" fill="#020305" stroke="#7CFF8A" stroke-width="1.2"/>
+      <text x="${W - 52}" y="${CY + 4.5}" font-size="12" text-anchor="middle">${dms(dec0)}</text>`;
+  } else {
+    // ---- 極付近モード：赤経は時（h）、赤緯は度で円の上にラベル
+    svg += `<rect x="${CX - 83}" y="6" width="166" height="20" fill="#020305" stroke="#7CFF8A" stroke-width="1.2"/>
+      <text x="${CX}" y="21" font-size="12" text-anchor="middle">POLAR MODE  |DEC|&gt;${POLAR_DEC}°</text>`;
+    const decL = poleIn ? decList.reduce((b, dd) => Math.abs(dd - (dec0 + sgn * 90) / 2) < Math.abs(b - (dec0 + sgn * 90) / 2) ? dd : b, decList[0] ?? dec0)
+                        : decList.reduce((b, dd) => Math.abs(dd - (dec0 - sgn * fovY * 0.3)) < Math.abs(b - (dec0 - sgn * fovY * 0.3)) ? dd : b, decList[0] ?? dec0);
+    let n = 0;
+    const farT = (p) => !tp || Math.hypot(p[0] - tp[0], p[1] - tp[1]) > 40;
+    raList.forEach((r) => { const p = P(r, decL); if (inView(p, 14, 30) && farT(p) && n++ < 24) { lab("lg", fmtRaLab(r * 240, raStepS), p[0] - 8, p[1] - 8); occupied.push({ x: p[0] - 8, y: p[1] - 8 }); } });
+    decList.forEach((dd) => { const p = P(ra0 + raStep * 0.5, dd); if (inView(p, 20, 30) && farT(p)) { lab("lg", fmtDecLab(dd * 3600, decStepS), p[0] + 3, p[1] - 15); occupied.push({ x: p[0] + 3, y: p[1] - 15 }); } });
+  }
+
+  // ---- 画面外を指す矢印
+  const L0 = 12, R0 = W - 12, T0 = TOP + 4, B0 = H - 12;
+  const edge = (ux, uy) => { const tx = ux > 0 ? (R0 - CX) / ux : ux < 0 ? (L0 - CX) / ux : 1e9, ty = uy > 0 ? (B0 - CY) / uy : uy < 0 ? (T0 - CY) / uy : 1e9;
+    const t = Math.min(tx, ty); return [CX + ux * t, CY + uy * t]; };
+  const arrow = (ux, uy, len, half) => { const [ex, ey] = edge(ux, uy), bx = ex - ux * len, by = ey - uy * len, nx = -uy * half, ny = ux * half;
+    return { path: `M${ex.toFixed(1)} ${ey.toFixed(1)}L${(bx + nx).toFixed(1)} ${(by + ny).toFixed(1)}L${(bx - nx).toFixed(1)} ${(by - ny).toFixed(1)}Z`, ex, ey }; };
+  const pointers = [];
+  const pointerLab = (text, a, ux, uy, back, size, color, font) => pointers.push({ cls: "lp", text, x: a.ex - ux * back - 45, y: Math.max(TOP, Math.min(H - 20, a.ey - uy * (back - 2) - 7)),
+    style: `font-size:${size};color:${color};font-family:${font}` });
+
+  // ---- 通知の位置と誤差の円（本当の座標）
+  if (err) {
+    const pts = [], td = ev.dec * D, r = Math.min(err, 89) * D;
+    for (let i = 0; i <= 96; i++) { const b = i / 96 * 2 * Math.PI;
+      const dd = Math.asin(Math.sin(td) * Math.cos(r) + Math.cos(td) * Math.sin(r) * Math.cos(b));
+      const da = Math.atan2(Math.sin(b) * Math.sin(r) * Math.cos(td), Math.cos(r) - Math.sin(td) * Math.sin(dd));
+      pts.push(P(ev.ra + da / D, dd / D)); }
+    svg += `<path d="${line(pts)}" stroke="#7CFF8A" stroke-width="1.4" fill="none" stroke-dasharray="6 5"/>`;
+    const pn = P(ev.ra, Math.min(89.99, ev.dec + Math.min(err, 30)));
+    if (tp && pn) {
+      const R = Math.hypot(pn[0] - tp[0], pn[1] - tp[1]) / Math.min(err, 30) * err, x = tp[0], y = tp[1];
+      if (R > 12 && R < 2 * W) svg += `<path d="M${x} ${y - R - 8}V${y - R + 4}M${x} ${y + R - 4}V${y + R + 8}M${x - R - 8} ${y}H${x - R + 4}M${x + R - 4} ${y}H${x + R + 8}" stroke="#7CFF8A" stroke-width="1.6"/>`;
+      const ex = x + R * 0.72 + 6, ey = y - R * 0.72 - 4;
+      if (ex < W - 70 && ey > TOP + 12) svg += `<text x="${ex.toFixed(0)}" y="${ey.toFixed(0)}" font-size="11">ERR ${fmtErrEn(err).slice(1)}</text>`;
+    }
+  }
+  if (inView(tp, 0)) {
+    const [x, y] = tp;
+    svg += `<circle cx="${x}" cy="${y}" r="7" stroke="#7CFF8A" stroke-width="1.6" fill="none"/>
+      <path d="M${x - 19} ${y}H${x - 7}M${x + 7} ${y}H${x + 19}M${x} ${y - 7}V${y - 15}" stroke="#7CFF8A" stroke-width="1.6"/>`;
+  } else {
+    const g = dirOf(ev.ra, ev.dec), a = arrow(g.ux, g.uy, 30, 9);
+    svg += `<path d="${a.path}" fill="none" stroke="#7CFF8A" stroke-width="1.8"/>`;
+    pointerLab(`TARGET ${sep(ev.ra, ev.dec).toFixed(1)}°`, a, g.ux, g.uy, 46, "12px", "#7CFF8A", "'Share Tech Mono',monospace");
+  }
+
+  // ---- 極
+  if (polar) {
+    const pole = P(0, sgn * 90), name = sgn > 0 ? "NCP" : "SCP", ps = (90 - Math.abs(dec0)).toFixed(1);
+    if (inView(pole, 10, 30)) {
+      if (tp) svg += `<path d="M${tp[0]} ${tp[1]}L${pole[0].toFixed(1)} ${pole[1].toFixed(1)}" stroke="#7CFF8A" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.8"/>`;
+      svg += `<path d="M${pole[0] - 7} ${pole[1]}h14M${pole[0]} ${pole[1] - 7}v14" stroke="#7CFF8A" stroke-width="1.8"/>
+              <text x="${(pole[0] - 12).toFixed(0)}" y="${(pole[1] - 12).toFixed(0)}" font-size="11" text-anchor="end">${name} / POLE ${ps}°</text>`;
+      occupied.push({ x: pole[0] - 100, y: pole[1] - 26 }, { x: pole[0] - 40, y: pole[1] - 26 });
+    } else { const g = dirOf(0, sgn * 90), a = arrow(g.ux, g.uy, 18, 5); svg += `<path d="${a.path}" fill="#7CFF8A"/>`;
+      pointerLab(`${name} ${ps}°`, a, g.ux, g.uy, 34, "10px", "#7CFF8A", "'Share Tech Mono',monospace"); }
+  }
+
+  // ---- 太陽・月・惑星
+  let wedges = "", ticks = "", bodyMarks = "", radarDots = "";
+  const radarLabs = [];
+  const rpos = (ra, dec, r = 38) => { const g = dirOf(ra, dec), rr = sep(ra, dec) / 180 * r; return [41 + g.ux * rr, 58 + g.uy * rr]; };
+  S.bodies.filter((b) => b.big || S.mode === "solar").forEach((b) => {
+    const p = P(b.ra, b.dec), s = sep(b.ra, b.dec);
+    if (inView(p, 6, TOP)) {
+      bodyMarks += dot(p[0], p[1], b.big ? 9 : 4.5);
+      lab("lp", b.key, p[0] - 45, p[1] + (b.big ? 11 : 6), `font-size:${b.big ? "12px" : "10px"};color:#7CFF8A;font-family:'Share Tech Mono',monospace`);
+    } else {
+      const g = dirOf(b.ra, b.dec), len = b.big ? Math.min(74, W * 0.2) : 22, a = arrow(g.ux, g.uy, len, b.big ? 7 : 4);
+      if (b.big) wedges += a.path; else ticks += a.path;
+      pointerLab(b.big ? `${b.key} ${s.toFixed(0)}°` : b.key, a, g.ux, g.uy, len + 16, b.big ? "12px" : "9px", "#7CFF8A", "'Share Tech Mono',monospace");
+    }
+    const [rx, ry] = rpos(b.ra, b.dec); radarDots += dot(rx, ry, b.big ? 2.6 : 1.6);
+    radarLabs.push({ text: b.key.slice(0, b.big ? 4 : 3), x: rx + 3, y: ry - 10 });
   });
 
-  let allSky = false;
-  el("btnAll").onclick = () => {
-    if (!aladin) return;
-    allSky = !allSky;
-    aladin.setProjection(allSky ? "AIT" : (fov0 > 90 ? "AIT" : "SIN"));
-    aladin.setFov(allSky ? 360 : fov0);
-    el("btnAll").classList.toggle("on", allSky);
-  };
-  el("btnCenter").onclick = () => { if (aladin) { aladin.gotoRaDec(ev.ra, ev.dec); aladin.setFov(fov0); } };
+  // ---- カタログ（GALAXY：銀河、STAR：恒星）
+  let galMarks = "", starMarks = "", catTicks = "", radarCat = "";
+  const list = S.mode === "galaxy" ? S.cat.g : S.mode === "star" ? S.cat.s : [];
+  const inside = [], offs = [];
+  for (const o of list) {
+    const bright = S.mode === "galaxy" ? o[3] !== "D" : o[3] <= 3.5;
+    const s = sep(o[1], o[2]);
+    if (s < diag / 2 + 0.5) {
+      const p = P(o[1], o[2]);
+      if (inView(p, 4, TOP)) {
+        if (S.mode === "galaxy") { const big = o[3] !== "D", rx = big ? 7 : 4, ry = big ? 3.5 : 2;
+          galMarks += `M${(p[0] - rx).toFixed(1)} ${p[1].toFixed(1)}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0`;
+          inside.push({ o, p, rank: o[3] === "A" ? 0 : o[3] === "B" ? 1 : o[3] === "C" ? 2 : 3 + (o[4] || 99) / 100 });
+        } else { const r = Math.max(0.9, 4.2 - o[3] * 0.65); starMarks += dot(p[0], p[1], r); inside.push({ o, p, r, rank: o[3] }); }
+        continue;
+      }
+    }
+    if (bright) { offs.push({ o, s }); const [rx, ry] = rpos(o[1], o[2]); radarCat += dot(rx, ry, 0.7); }
+  }
+  inside.sort((a, b) => a.rank - b.rank);
+  const catLabs = inside.slice(0, 12).map(({ o, p, r }) => S.mode === "galaxy"
+    ? { cls: "lc", text: o[0], x: p[0] + 9, y: p[1] - 8, style: `font-size:${o[3] === "A" ? 11 : 9}px;font-weight:${o[3] === "A" ? 700 : 500}` }
+    : { cls: "lc", text: `${o[0]} ${o[3].toFixed(1)}`, x: p[0] + r + 3, y: p[1] - 8, style: `font-size:${o[3] < 1.5 ? 11 : 9}px;font-weight:${o[3] < 2.5 ? 700 : 500}` });
+  offs.sort((a, b) => a.s - b.s);
+  offs.slice(0, 6).forEach(({ o, s }) => { const g = dirOf(o[1], o[2]), a = arrow(g.ux, g.uy, 14, 3.5); catTicks += a.path;
+    pointerLab(`${o[0]} ${s.toFixed(1)}°`, a, g.ux, g.uy, 30, "9px", "#c9ffd1", "'Noto Sans JP',sans-serif"); });
 
+  const modeName = S.mode === "galaxy" ? "GALAXY" : S.mode === "star" ? "STAR" : "SOLAR SYSTEM";
+  const fovTxt = fovX >= 10 ? fovX.toFixed(0) : fovX >= 1 ? fovX.toFixed(1) : fovX.toFixed(2);
+  svg += `<text x="${CX}" y="${polar ? 44 : 56}" font-size="11" text-anchor="middle">${polar ? "MODE POLAR" : "MODE STD"} · ${modeName}${S.mode === "solar" ? "" : ` ${inside.length}/${list.length}`} · FOV ${fovTxt}°</text>
+    <path d="${galMarks}" stroke="#c9ffd1" stroke-width="1.1" fill="none"/>
+    <path d="${starMarks}" stroke="#c9ffd1" stroke-width="1.1" fill="rgba(201,255,209,0.25)"/>
+    <path d="${bodyMarks}" stroke="#7CFF8A" stroke-width="1.4" fill="rgba(124,255,138,0.25)"/>
+    <path d="${wedges}" fill="#7CFF8A" opacity="0.9"/><path d="${ticks}" fill="#7CFF8A"/><path d="${catTicks}" fill="#c9ffd1"/>`;
+  const ov = el("ov"); ov.setAttribute("viewBox", `0 0 ${W} ${H}`); ov.setAttribute("width", W); ov.setAttribute("height", H); ov.innerHTML = svg;
+
+  // ---- ラベル（重なりを少しずらす）
+  const placed = occupied.slice();
+  const declutter = (arr, gx, gy, maxX) => arr.forEach((l) => { let x = Math.min(Math.max(l.x, 0), maxX), y = l.y;
+    for (let i = 0; i < 6 && placed.some((q) => Math.abs(q.x - x) < gx && Math.abs(q.y - y) < gy); i++) y += gy;
+    placed.push({ x, y }); l.x = x; l.y = y; });
+  declutter(pointers, 80, 13, W - 90); declutter(catLabs, 70, 13, W - 80);
+  el("lab").innerHTML = labels.concat(pointers, catLabs).map((l) =>
+    `<span class="${l.cls}" style="left:${l.x.toFixed(0)}px;top:${l.y.toFixed(0)}px;${l.style}">${esc(l.text)}</span>`).join("");
+
+  // ---- レーダー（今見ている方向が中心）
+  const [tx, ty] = rpos(ev.ra, ev.dec);
+  el("radarSvg").innerHTML = `<circle cx="41" cy="58" r="38" stroke="#7CFF8A" stroke-width="1" fill="none"/>
+    <circle cx="41" cy="58" r="25.3" stroke="#7CFF8A" stroke-width="0.6" fill="none" opacity="0.6"/>
+    <circle cx="41" cy="58" r="12.7" stroke="#7CFF8A" stroke-width="0.6" fill="none" opacity="0.6"/>
+    <path d="M41 18 V98 M1 58 H81 M14 31 L68 85 M68 31 L14 85" stroke="#7CFF8A" stroke-width="0.5" opacity="0.45"/>
+    <path d="M37 58 H45 M41 54 V62" stroke="#7CFF8A" stroke-width="1.4"/>
+    <path d="${radarCat}" fill="#c9ffd1" opacity="0.8"/><path d="${radarDots}" fill="#7CFF8A"/>
+    <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="3" stroke="#7CFF8A" stroke-width="1.2" fill="none"/>`;
+  const rp = []; radarLabs.forEach((l) => { let y = l.y; for (let i = 0; i < 6 && rp.some((q) => Math.abs(q.x - l.x) < 16 && Math.abs(q.y - y) < 8); i++) y += 8; rp.push({ x: l.x, y });
+    l.x = Math.min(Math.max(l.x, 0), 62); l.y = y; });
+  el("radarLab").innerHTML = radarLabs.map((l) => `<span style="left:${l.x.toFixed(0)}px;top:${l.y.toFixed(0)}px">${l.text}</span>`).join("");
+  el("radarMode").textContent = S.mode === "solar" ? "SUN MOON PLANETS" : `SUN MOON ${S.mode === "galaxy" ? "GAL" : "STAR"} ${list.length}`;
+
+  // ---- 広い範囲を見たときは全天の写真に切り替え
+  const want = fovX > 20 ? "P/Mellinger/color" : "P/DSS2/color";
+  if (want !== S.survey && (fovX > 24 || fovX < 16)) { S.survey = want; try { (A_.setBaseImageLayer || A_.setImageSurvey).call(A_, want); } catch (e) {} }
+}
+
+// ===================================================================== 星空（Aladin Lite）
+function renderSky(ev) {
+  const err = num(ev.error_deg) && ev.error_deg > 0 ? +ev.error_deg : 1;
+  S.fov0 = Math.min(120, Math.max(0.5, err * 4.5));
+  S.survey = S.fov0 > 20 ? "P/Mellinger/color" : "P/DSS2/color";
+  let tries = 0;
+  const start = () => {
+    if (typeof A === "undefined") {
+      if (tries++ < 60) return setTimeout(start, 100);
+      return skyMsg("星空の表示に必要なデータを読み込めませんでした。通信状態を確認して、開き直してください。");
+    }
+    A.init.then(() => {
+    S.aladin = A.aladin("#aladin", {
+      survey: S.survey, fov: S.fov0, target: `${ev.ra} ${ev.dec}`, projection: "SIN", cooFrame: "ICRSd",
+      showCooGrid: false, showReticle: false, showZoomControl: false, showFullscreenControl: false, showLayersControl: false,
+      showGotoControl: false, showShareControl: false, showProjectionControl: false, showFrame: false, showCooLocation: false,
+      showSimbadPointerControl: false, showCooGridControl: false, showSettingsControl: false, showStatusBar: false, showContextMenu: false, showFov: false,
+      backgroundColor: "rgb(2,3,5)",
+    });
+    S.aladin.on("positionChanged", requestDraw);
+    S.aladin.on("zoomChanged", requestDraw);
+    setTimeout(requestDraw, 100); setTimeout(requestDraw, 800);
+    }).catch(() => skyMsg("このブラウザでは星空を表示できません（WebGL2が必要です）。"));
+  };
+  start();
+  window.addEventListener("resize", requestDraw);
+  show("ctrlcard");
+  el("btnCenter").onclick = () => { if (S.aladin) { S.aladin.gotoRaDec(ev.ra, ev.dec); S.aladin.setFov(S.fov0); } };
+  el("btnWide").onclick = () => { if (S.aladin) S.aladin.setFov(Math.min(120, S.aladin.getFov()[0] * 4)); };
   const r = Math.min(err, 0.5);
-  el("simbadNote").textContent = err > 0.5
-    ? `誤差の範囲が広いので（${fmtErr(err)}）、「周辺の天体」は中心から半径0.5°の中だけを表示します。この中に発生源があるとは限りません。`
-    : "誤差の円の中にある銀河などが、発生源の候補になりえます。印をタップすると名前と種類が出ます。";
   let simbadOn = false;
   el("btnSimbad").onclick = () => {
-    if (!aladin || simbadOn) return;
-    simbadOn = true;
-    el("btnSimbad").classList.add("on");
-    el("btnSimbad").textContent = "周辺の天体を表示中";
-    aladin.addCatalog(A.catalogFromSimbad({ ra: ev.ra, dec: ev.dec }, r,
-      { name: "周辺の天体（SIMBAD）", color: "#7bdff2", sourceSize: 9, onClick: "showPopup", limit: 300 }));
-    aladin.gotoRaDec(ev.ra, ev.dec);
-    aladin.setFov(Math.max(r * 2.6, 0.05));
+    if (!S.aladin || simbadOn) return; simbadOn = true;
+    el("btnSimbad").classList.add("on"); el("btnSimbad").textContent = "周辺の天体を表示中";
+    el("simbadNote").textContent = err > 0.5 ? `誤差の範囲が広いので、中心から半径0.5°の中だけを表示します。この中に発生源があるとは限りません。`
+                                             : "水色の印をタップすると、名前と種類が出ます。誤差の円の中の銀河などが、発生源の候補になりえます。";
+    S.aladin.addCatalog(A.catalogFromSimbad({ ra: ev.ra, dec: ev.dec }, r, { name: "周辺の天体（SIMBAD）", color: "#7bdff2", sourceSize: 9, onClick: "showPopup", limit: 300 }));
+    S.aladin.gotoRaDec(ev.ra, ev.dec); S.aladin.setFov(Math.max(r * 2.6, 0.05));
   };
 }
+function skyMsg(t) { el("skymsg").textContent = t; show("skymsg"); el("ov").innerHTML = ""; }
 
-function renderEarth(ev, ci) {
-  if (ev.sc_lat == null || isNaN(ev.sc_lat) || typeof L === "undefined") return;
-  show("earthcard");
-  const map = L.map("earthmap", { worldCopyJump: true }).setView([ev.sc_lat, ev.sc_lon], 3);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-              { maxZoom: 8, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
-  const isTgf = (ev.most_likely || "").toUpperCase() === "TGF";
-  L.circle([ev.sc_lat, ev.sc_lon], { radius: 800e3, color: "#66d19e", weight: 2, fillOpacity: .12 }).addTo(map);
+function renderEarthIn(containerId, ev, isTgf) {
+  if (typeof L === "undefined") return null;
+  const map = L.map(containerId, { worldCopyJump: true, attributionControl: true }).setView([ev.sc_lat, ev.sc_lon], 3);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 8, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+  L.circle([ev.sc_lat, ev.sc_lon], { radius: 800e3, color: "#7CFF8A", weight: 2, fillOpacity: .12 }).addTo(map);
   L.circleMarker([ev.sc_lat, ev.sc_lon], { radius: 7, color: "#fff", fillColor: "#ff5a5a", fillOpacity: 1 })
-    .addTo(map).bindPopup(`衛星の真下<br>緯度 ${ev.sc_lat.toFixed(2)}° 経度 ${ev.sc_lon.toFixed(2)}°`);
-  el("earthNote").textContent = isTgf
-    ? "赤い点はフェルミ衛星の真下の地点です。TGFは衛星から見通せる範囲の雷雲で起きるので、緑の円（半径約800km）の中のどこかの雷雲が発生源と考えられます。"
-    : "赤い点は検出したときのフェルミ衛星の真下の地点です。緑の円はおおよその目安です。";
+    .addTo(map).bindPopup(`衛星の真下<br>緯度 ${(+ev.sc_lat).toFixed(2)}° 経度 ${(+ev.sc_lon).toFixed(2)}°`);
   setTimeout(() => map.invalidateSize(), 200);
+  return map;
 }
 
-function renderLc(ev) {
-  if (!ev.lc_url) return;
-  el("lc").src = ev.lc_url.replace(/^http:/, "https:");
-  show("lccard");
+// ===================================================================== 下の説明
+function renderJapan(ev) {
+  const DIRS = ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東", "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"];
+  const dirName = (az) => DIRS[Math.round(az / 22.5) % 16];
+  const say = (label, r) => r.alt > 0 ? `${label}: <b>${dirName(r.az)}の空、高度 ${r.alt.toFixed(0)}°</b>` : `${label}: 地平線の下（${dirName(r.az)}の方向、${(-r.alt).toFixed(0)}°下）`;
+  const lines = [];
+  if (ev.time_utc) lines.push(say("発生したとき", altAz(ev.ra, ev.dec, new Date(ev.time_utc))));
+  lines.push(say("今", altAz(ev.ra, ev.dec, new Date())));
+  if (ev.dec < OBSERVER.lat - 90) lines.push("この方向は南の空の低すぎる位置にあり、日本からは一年中見えません。");
+  lines.push(`<span class="note">方角は${OBSERVER.name}から見た場合です。南中したときの最大の高度は約 ${(90 - Math.abs(OBSERVER.lat - ev.dec)).toFixed(0)}° です。ガンマ線やニュートリノは目には見えません。</span>`);
+  el("japan").innerHTML = lines.join("<br>"); show("japancard");
 }
-
 function renderDetail(ev, ci) {
   const rows = [
-    ["観測装置", ev.mission],
-    ["発生（日本時間）", fmtJst(ev.time_utc)],
-    ["発生（世界時）", ev.time_utc],
-    ["判定", ci.ja + (ev.most_likely_prob != null && !isNaN(ev.most_likely_prob) ? ` ${ev.most_likely_prob}%` : "")],
+    ["観測装置", ev.mission], ["発生（日本時間）", fmtJst(ev.time_utc)], ["発生（世界時）", ev.time_utc],
+    ["判定", ci.ja + (num(ev.most_likely_prob) ? ` ${ev.most_likely_prob}%` : "")],
     ["次点の判定", ev.second_likely ? `${ev.second_likely} ${ev.second_likely_prob ?? ""}%` : null],
-    ["赤経・赤緯（J2000）", ev.ra != null ? `${ev.ra.toFixed(3)}°, ${ev.dec.toFixed(3)}°` : null],
-    ["位置の誤差", ev.error_deg != null ? fmtErr(ev.error_deg) : null],
-    ["信号の強さ", ev.signif != null && !isNaN(ev.signif) ? `${ev.signif}σ` : null],
-    ["推定エネルギー", ev.energy_tev != null && !isNaN(ev.energy_tev) ? `${Number(ev.energy_tev).toLocaleString()} TeV` : null],
-    ["宇宙由来の確率", ev.signalness != null && !isNaN(ev.signalness) ? `${(ev.signalness * 100).toFixed(0)}%` : null],
-    ["誤報の頻度", ev.far_per_year ? `年${ev.far_per_year}回（約${(1 / ev.far_per_year).toFixed(1)}年に1回）` : null],
-    ["衛星の真下", ev.sc_lat != null && !isNaN(ev.sc_lat) ? `緯度 ${ev.sc_lat}° 経度 ${ev.sc_lon}°` : null],
-    ["太陽からの角度", ev.sun_dist ? `${ev.sun_dist}°` : null],
-    ["月からの角度", ev.moon_dist ? `${ev.moon_dist}°` : null],
+    ["段階", ev.mission === "IceCube" ? (ev.revision ? `更新情報 第${ev.revision}版` : "第一報") : (STAGE[ev.stage] || ev.stage)],
+    ["赤経・赤緯（J2000）", num(ev.ra) ? `${(+ev.ra).toFixed(3)}°, ${(+ev.dec).toFixed(3)}°` : null],
+    ["位置の誤差", num(ev.error_deg) ? fmtErrJa(+ev.error_deg) : null],
+    ["信号の強さ", num(ev.signif) ? `${ev.signif}σ` : null],
+    ["推定エネルギー", num(ev.energy_tev) ? `${Number(ev.energy_tev).toLocaleString()} TeV` : null],
+    ["宇宙由来の確率", num(ev.signalness) ? `${(ev.signalness * 100).toFixed(0)}%` : null],
+    ["誤報の頻度", num(ev.far_per_year) && ev.far_per_year > 0 ? `年${ev.far_per_year}回（約${(1 / ev.far_per_year).toFixed(1)}年に1回）` : null],
+    ["衛星の真下", num(ev.sc_lat) ? `緯度 ${ev.sc_lat}° 経度 ${ev.sc_lon}°` : null],
+    ["太陽からの角度", ev.sun_dist ? `${ev.sun_dist}°` : null], ["月からの角度", ev.moon_dist ? `${ev.moon_dist}°` : null],
     ["識別番号", ev.trigger_num ? `#${ev.trigger_num}` : null],
   ].filter(([, v]) => v != null && v !== "");
-  el("detail").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${String(v).replace(/</g, "&lt;")}</td></tr>`).join("");
-  show("detailcard");
-}
-
-function renderSamples() {
-  show("samplecard");
-  el("title").textContent = "GCN ビューア";
-  el("badge").textContent = "サンプル";
-  el("badge").style.background = "var(--unknown)";
-  el("samples").innerHTML = SAMPLES.map(s =>
-    `<a href="?${new URLSearchParams(s.q).toString()}">${s.label}</a>`).join("");
+  el("detail").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join(""); show("detailcard");
 }
 
 // ===================================================================== 開始
 (function main() {
+  document.querySelectorAll("#modes button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+  setMode(S.mode);
+  tick(); setInterval(tick, 1000);
+  setInterval(() => { S.bodies = ephem(new Date()); updateHorizon(); requestDraw(); }, 60000);
+  fetch(CATALOG_URL).then((r) => r.json()).then((c) => { S.cat = c; requestDraw(); }).catch(() => console.warn("カタログを読み込めませんでした"));
+
   const ev = readEvent();
-  if (!ev) { renderSamples(); return; }
-  const ci = classInfo(ev);
-  renderHead(ev, ci);
-  const hasSky = ev.ra != null && !isNaN(ev.ra) && ci.domain !== "earth";
-  if (hasSky) { renderSky(ev); renderJapan(ev); }
-  if (ci.domain === "earth") renderEarth(ev, ci);
-  renderExplain(ci);
-  renderLc(ev);
+  if (!ev) {
+    el("inst").textContent = "GCN VIEWER"; el("whatText").textContent = "通知を待っています";
+    el("data").innerHTML = `<div class="r"><span>STATUS</span><span>STANDBY</span></div>`;
+    skyMsg("通知から開くと、ここに受信方向が表示されます。下のサンプルで見た目を確認できます。");
+    show("samplecard");
+    el("samples").innerHTML = SAMPLES.map((s) => `<a href="?${new URLSearchParams(s.q).toString()}">${s.label}</a>`).join("");
+    return;
+  }
+  S.ev = ev; S.ci = classInfo(ev);
+  const ci = S.ci;
+  document.title = `${ci.ja}｜GCN`;
+  el("inst").textContent = (ev.mission || "GCN").toUpperCase();
+  if (ev.time_utc) el("evTime").textContent = `${fmtMD(new Date(ev.time_utc), 9)} JST`;
+  tick();
+  renderData(ev, ci); updateHorizon();
+  const hasPos = num(ev.ra) && num(ev.dec);
+  if (ci.domain === "earth" && num(ev.sc_lat)) {
+    el("whatText").textContent = "発生地点を地図に表示";
+    el("modes").style.visibility = "hidden";
+    el("aladin").id = "earthmap0"; renderEarthIn("earthmap0", ev, true);
+    el("radarMode").textContent = "NO SKY POSITION";
+    el("earthNote").textContent = "";
+  } else if (hasPos) {
+    renderSky(ev); renderJapan(ev);
+  } else {
+    skyMsg("この通知には、まだ位置の情報がありません（第一報）。位置が決まると次の通知が届きます。");
+  }
+  if (ci.domain === "earth" && num(ev.sc_lat)) {
+    show("earthcard"); el("earthbox").classList.add("hidden");
+    el("earthNote").textContent = (ev.most_likely || "").toUpperCase() === "TGF"
+      ? "赤い点はフェルミ衛星の真下の地点です。TGFは衛星から見通せる範囲の雷雲で起きるので、緑の円（半径約800km）の中のどこかの雷雲が発生源と考えられます。"
+      : "赤い点は検出したときのフェルミ衛星の真下の地点です。緑の円はおおよその目安です。";
+  }
+  el("illust").innerHTML = ART[ci.art] || ART.grb; el("explain").textContent = ci.text; show("explaincard");
+  if (ev.lc_url) { el("lc").src = ev.lc_url.replace(/^http:/, "https:"); show("lccard"); }
   renderDetail(ev, ci);
 })();
 </script>
