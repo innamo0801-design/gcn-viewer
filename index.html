@@ -39,7 +39,7 @@
             font-family: 'Noto Sans JP', sans-serif; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
   #btnTgt.off { opacity: 0.45; }
   #ov text, #tgt text { font-family: 'Share Tech Mono', monospace; fill: var(--g); }
-  #lab span { position: absolute; white-space: nowrap; }
+  #lab span { position: absolute; white-space: pre; line-height: 1.15; }
   .lg { font-size: 10px; text-shadow: 0 0 2px rgba(124,255,138,0.75); }
   .lc { font-family: 'Noto Sans JP', sans-serif; color: var(--g2); text-shadow: 0 0 3px var(--sky), 0 0 2px var(--sky); }
   .lp { width: 90px; text-align: center; line-height: 1.15; text-shadow: 0 0 3px var(--sky), 0 0 2px rgba(124,255,138,0.75); }
@@ -352,6 +352,15 @@ function constellation(ra, dec) {
   return "";
 }
 
+// 距離の表示（光年は ly・Kly・Mly・Gly、太陽系は au）
+function fmtLy(ly) {
+  if (!ly) return "";
+  const f = (v, u) => `${v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US")}${u}`;
+  return ly < 1e3 ? f(ly, "ly") : ly < 1e6 ? f(ly / 1e3, "Kly") : ly < 1e9 ? f(ly / 1e6, "Mly") : f(ly / 1e9, "Gly");
+}
+const fmtAu = (au) => `${au < 10 ? au.toFixed(2) : au.toFixed(1)}au`;
+const withDist = (text, d) => d ? `${text}\n${d}` : text;
+
 // 太陽・月・惑星の位置（JPLの近似軌道要素。誤差は1°以内）
 function ephem(date) {
   const d = date.getTime() / 86400000 + 2440587.5 - 2451545.0, T = d / 36525, eps = (23.43929 - 0.0130042 * T) * D;
@@ -377,13 +386,14 @@ function ephem(date) {
     return [(co * cO - so * sO * cI) * xp + (-so * cO - co * sO * cI) * yp, (co * sO + so * cO * cI) * xp + (-so * sO + co * cO * cI) * yp, (so * sI) * xp + (co * sI) * yp]; };
   const earth = helio("Earth"), out = [];
   const g = (357.529 + 0.98560028 * d) * D, q = 280.459 + 0.98564736 * d;
-  out.push({ key: "SUN", big: true, ...toEq((q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D, 0) });
+  out.push({ key: "SUN", big: true, dist: fmtAu(Math.hypot(...earth)), ...toEq((q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D, 0) });
   const Lm = 218.316 + 13.176396 * d, Mm = (134.963 + 13.064993 * d) * D, F = (93.272 + 13.229350 * d) * D, Dm = (297.850 + 12.190749 * d) * D;
   const lam = Lm + 6.289 * Math.sin(Mm) - 1.274 * Math.sin(Mm - 2 * Dm) + 0.658 * Math.sin(2 * Dm) - 0.186 * Math.sin(g);
-  out.push({ key: "MOON", big: true, ...toEq(lam * D, 5.128 * Math.sin(F) * D) });
+  const moonKm = 385001 - 20905 * Math.cos(Mm) - 3699 * Math.cos(2 * Dm - Mm) - 2956 * Math.cos(2 * Dm);
+  out.push({ key: "MOON", big: true, dist: `${Math.round(moonKm / 100) * 100 | 0}km`.replace(/\B(?=(\d{3})+(?!\d))/g, ","), ...toEq(lam * D, 5.128 * Math.sin(F) * D) });
   [["Mercury", "MER"], ["Venus", "VEN"], ["Mars", "MAR"], ["Jupiter", "JUP"], ["Saturn", "SAT"], ["Uranus", "URA"], ["Neptune", "NEP"]].forEach(([k, s]) => {
     const p = helio(k), x = p[0] - earth[0], y = p[1] - earth[1], z = p[2] - earth[2];
-    out.push({ key: s, big: false, ...toEq(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y))) });
+    out.push({ key: s, big: false, dist: fmtAu(Math.hypot(x, y, z)), ...toEq(Math.atan2(y, x), Math.atan2(z, Math.hypot(x, y))) });
   });
   return out;
 }
@@ -636,11 +646,11 @@ function draw() {
     const p = P(b.ra, b.dec), s = sep(b.ra, b.dec);
     if (inView(p, 6, TOP)) {
       bodyMarks += dot(p[0], p[1], b.big ? 9 : 4.5);
-      lab("lp", b.key, p[0] - 45, p[1] + (b.big ? 11 : 6), `font-size:${b.big ? "12px" : "10px"};color:#7CFF8A;font-family:'Share Tech Mono',monospace`);
+      lab("lp", withDist(b.key, b.dist), p[0] - 45, p[1] + (b.big ? 11 : 6), `font-size:${b.big ? "12px" : "10px"};color:#7CFF8A;font-family:'Share Tech Mono',monospace`);
     } else {
       const g = dirOf(b.ra, b.dec), len = b.big ? Math.min(74, W * 0.2) : 22, a = arrow(g.ux, g.uy, len, b.big ? 7 : 4);
       if (b.big) wedges += a.path; else ticks += a.path;
-      pointerLab(b.big ? `${b.key} ${s.toFixed(0)}°` : b.key, a, g.ux, g.uy, len + 16, b.big ? "12px" : "9px", "#7CFF8A", "'Share Tech Mono',monospace");
+      pointerLab(withDist(b.big ? `${b.key} ${s.toFixed(0)}°` : b.key, b.dist), a, g.ux, g.uy, len + 16, b.big ? "12px" : "9px", "#7CFF8A", "'Share Tech Mono',monospace");
     }
     const [rx, ry] = rpos(b.ra, b.dec); radarDots += dot(rx, ry, b.big ? 2.6 : 1.6);
     radarLabs.push({ text: b.key.slice(0, b.big ? 4 : 3), x: rx + 3, y: ry - 10 });
@@ -678,7 +688,7 @@ function draw() {
         if (sep(o[0], o[1]) > diag / 2 + 0.2) continue;
         const p = P(o[0], o[1]); if (!inView(p, 4, TOP)) continue;
         const r = Math.max(0.7, 4.2 - o[2] * 0.65); starMarks += dot(p[0], p[1], r);
-        inside.push({ o: [`HIP ${o[3]}`, o[0], o[1], o[2]], p, r, rank: o[2] });
+        inside.push({ o: [`HIP ${o[3]}`, o[0], o[1], o[2], o[4]], p, r, rank: o[2] });
       }
     }
     const nebs = S.cat.n || [], bhs = S.cat.b || [];
@@ -705,18 +715,19 @@ function draw() {
   inside.sort((a, b) => a.rank - b.rank);
   const NEB = "#8fe3ff", BH = "#ffc861";
   const shortName = (t) => t.split("（")[0];
-  const catLabs = inside.slice(0, 14).map(({ o, p, r, kind }) => kind === "bh"
-    ? { cls: "lc", text: `● ${shortName(o[0])}`, x: p[0] + 9, y: p[1] - 9, style: `font-size:11px;font-weight:700;color:${BH}` }
+  const catLabs = inside.slice(0, 10).map(({ o, p, r, kind }) => kind === "bh"
+    ? { cls: "lc", text: withDist(`● ${shortName(o[0])}`, fmtLy(o[4])), x: p[0] + 9, y: p[1] - 9, style: `font-size:11px;font-weight:700;color:${BH}` }
     : kind === "neb"
-    ? { cls: "lc", text: o[0], x: p[0] + 7, y: p[1] - 8, style: `font-size:${o[4] ? 11 : 9}px;font-weight:${o[4] ? 700 : 500};color:${NEB}` }
+    ? { cls: "lc", text: withDist(o[0], fmtLy(o[5])), x: p[0] + 7, y: p[1] - 8, style: `font-size:${o[4] ? 11 : 9}px;font-weight:${o[4] ? 700 : 500};color:${NEB}` }
     : S.mode === "galaxy"
-    ? { cls: "lc", text: o[0], x: p[0] + 9, y: p[1] - 8, style: `font-size:${o[3] === "A" ? 11 : 9}px;font-weight:${o[3] === "A" ? 700 : 500}` }
-    : { cls: "lc", text: `${o[0]} ${o[3].toFixed(1)}`, x: p[0] + r + 3, y: p[1] - 8, style: `font-size:${o[3] < 1.5 ? 11 : 9}px;font-weight:${o[3] < 2.5 ? 700 : 500}` });
+    ? { cls: "lc", text: withDist(o[0], fmtLy(o[5])), x: p[0] + 9, y: p[1] - 8, style: `font-size:${o[3] === "A" ? 11 : 9}px;font-weight:${o[3] === "A" ? 700 : 500}` }
+    : { cls: "lc", text: withDist(`${o[0]} ${o[3].toFixed(1)}`, fmtLy(o[4])), x: p[0] + r + 3, y: p[1] - 8, style: `font-size:${o[3] < 1.5 ? 11 : 9}px;font-weight:${o[3] < 2.5 ? 700 : 500}` });
   offs.sort((a, b) => a.s - b.s);
   let nebTicks = "", bhTicks = "";
   offs.slice(0, 6).forEach(({ o, s, kind }) => { const g = dirOf(o[1], o[2]), a = arrow(g.ux, g.uy, 14, 3.5);
     if (kind === "bh") bhTicks += a.path; else if (kind === "neb") nebTicks += a.path; else catTicks += a.path;
-    pointerLab(`${kind ? shortName(o[0]) : o[0]} ${s.toFixed(1)}°`, a, g.ux, g.uy, 30, "9px", kind === "bh" ? BH : kind === "neb" ? NEB : "#c9ffd1", "'Noto Sans JP',sans-serif"); });
+    const ly = kind === "bh" ? o[4] : kind === "neb" ? o[5] : S.mode === "galaxy" ? o[5] : o[4];
+    pointerLab(withDist(`${kind ? shortName(o[0]) : o[0]} ${s.toFixed(1)}°`, fmtLy(ly)), a, g.ux, g.uy, 30, "9px", kind === "bh" ? BH : kind === "neb" ? NEB : "#c9ffd1", "'Noto Sans JP',sans-serif"); });
 
   const modeName = S.mode === "galaxy" ? "GALAXY" : S.mode === "star" ? "STAR" : "SOLAR SYSTEM";
   const fovTxt = fovX >= 10 ? fovX.toFixed(0) : fovX >= 1 ? fovX.toFixed(1) : fovX.toFixed(2);
@@ -735,14 +746,16 @@ function draw() {
   const declutter = (arr, gx, gy, maxX) => arr.forEach((l) => { let x = Math.min(Math.max(l.x, 0), maxX), y = l.y;
     for (let i = 0; i < 6 && placed.some((q) => Math.abs(q.x - x) < gx && Math.abs(q.y - y) < gy); i++) y += gy;
     placed.push({ x, y }); l.x = x; l.y = y; });
-  declutter(pointers, 80, 13, W - 90); declutter(catLabs, 70, 13, W - 80);
+  declutter(pointers, 80, 24, W - 90); declutter(catLabs, 70, 24, W - 80);
   // 右の赤緯の枠に名前が重ならないように、枠の高さにかかる名前は下へずらす
   let shiftY = CY + 14;
   if (!polar) pointers.concat(catLabs).forEach((l) => {
-    const w = l.cls === "lp" ? 90 : [...l.text].length * 10;
-    if (l.y > CY - 24 && l.y < CY + 12 && l.x + w > W - 98) { l.y = shiftY; shiftY += 14; }
+    const w = l.cls === "lp" ? 90 : Math.max(...l.text.split("\n").map((t) => [...t].length)) * 10;
+    if (l.y > CY - 34 && l.y < CY + 12 && l.x + w > W - 98) { l.y = shiftY; shiftY += 26; }
   });
-  el("lab").innerHTML = labels.concat(pointers, catLabs).map((l) =>
+  // 左下の「信号を中心へ」ボタンと、下の端にかかる名前は出さない
+  const clear = (l) => !(l.y > H - 52 && l.x < 135) && l.y < H - 16;
+  el("lab").innerHTML = labels.concat(pointers.filter(clear), catLabs.filter(clear)).map((l) =>
     `<span class="${l.cls}" style="left:${l.x.toFixed(0)}px;top:${l.y.toFixed(0)}px;${l.style}">${esc(l.text)}</span>`).join("");
 
   // ---- レーダー（今見ている方向が中心）
